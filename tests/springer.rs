@@ -44,6 +44,13 @@ const SAMPLE_BIB: &str = r#"
 }
 "#;
 
+fn has_rsvg() -> bool {
+    Command::new("rsvg-convert")
+        .arg("--version")
+        .output()
+        .is_ok_and(|o| o.status.success())
+}
+
 fn write_sample_springer_paper(root: &Path, extra_paper_toml: &str) {
     std::fs::write(
         root.join("xpaper.toml"),
@@ -74,18 +81,26 @@ author-contributions = "The author performed all work."
 
     let figures_dir = root.join("figures");
     std::fs::create_dir_all(&figures_dir).unwrap();
-    std::fs::write(figures_dir.join("fig01_domain.svg"), SAMPLE_SVG).unwrap();
-    std::fs::write(figures_dir.join("fig02_appendix.svg"), SAMPLE_SVG).unwrap();
+    let fig_ext = if has_rsvg() { "svg" } else { "pdf" };
+    if fig_ext == "svg" {
+        std::fs::write(figures_dir.join("fig01_domain.svg"), SAMPLE_SVG).unwrap();
+        std::fs::write(figures_dir.join("fig02_appendix.svg"), SAMPLE_SVG).unwrap();
+    } else {
+        std::fs::write(figures_dir.join("fig01_domain.pdf"), b"%PDF-1.4\n%%EOF\n").unwrap();
+        std::fs::write(figures_dir.join("fig02_appendix.pdf"), b"%PDF-1.4\n%%EOF\n").unwrap();
+    }
 
     std::fs::write(
         root.join("01-introduction.md"),
-        "# Introduction {#sec:intro}\n\n\
-         Mesh generation underpins finite element analysis [@shewchuk-1997]. \
-         @Fig:domain illustrates the domain, and @fig:domain confirms its layout. \
-         @Eq:sj defines the scaled Jacobian, @tbl:summary lists summary metrics, \
-         and @sec:appendix records supplementary metrics.\n\n\
-         $$\nJ_s = \\frac{\\det \\bm{J}}{\\|\\bm{J}\\|_F}\n$$ {#eq:sj}\n\n\
-         ![Target domain schematic.](figures/fig01_domain.svg){#fig:domain width=70%}\n",
+        format!(
+            "# Introduction {{#sec:intro}}\n\n\
+             Mesh generation underpins finite element analysis [@shewchuk-1997]. \
+             @Fig:domain illustrates the domain, and @fig:domain confirms its layout. \
+             @Eq:sj defines the scaled Jacobian, @tbl:summary lists summary metrics, \
+             and @sec:appendix records supplementary metrics.\n\n\
+             $$\nJ_s = \\frac{{\\det \\bm{{J}}}}{{\\|\\bm{{J}}\\|_F}}\n$$ {{#eq:sj}}\n\n\
+             ![Target domain schematic.](figures/fig01_domain.{fig_ext}){{#fig:domain width=70%}}\n"
+        ),
     )
     .unwrap();
 
@@ -122,23 +137,25 @@ author-contributions = "The author performed all work."
 
     std::fs::write(
         root.join("03-appendix-metrics.md"),
-        "# Supplementary Metrics {#sec:appendix}\n\n\
-         Additional details referencing @eq:sj, @fig:domain, @fig:app-domain, \
-         @tbl:app-summary, and @eq:app-metric.\n\n\
-         $$\nQ_a = 1 - J_s\n$$ {#eq:app-metric}\n\n\
-         ![Appendix atlas schematic.](figures/fig02_appendix.svg){#fig:app-domain width=70%}\n\n\
-         ```{=latex}\n\
-         \\begin{table}[h]\n\
-         \\caption{Appendix supplementary metrics.}\\label{tbl:app-summary}\n\
-         \\begin{tabular}{@{}lcc@{}}\n\
-         \\toprule\n\
-         Case & Cells & Min SJ \\\\\n\
-         \\midrule\n\
-         Appendix-1 & 64 & 0.91 \\\\\n\
-         \\botrule\n\
-         \\end{tabular}\n\
-         \\end{table}\n\
-         ```\n",
+        format!(
+            "# Supplementary Metrics {{#sec:appendix}}\n\n\
+             Additional details referencing @eq:sj, @fig:domain, @fig:app-domain, \
+             @tbl:app-summary, and @eq:app-metric.\n\n\
+             $$\nQ_a = 1 - J_s\n$$ {{#eq:app-metric}}\n\n\
+             ![Appendix atlas schematic.](figures/fig02_appendix.{fig_ext}){{#fig:app-domain width=70%}}\n\n\
+             ```{{=latex}}\n\
+             \\begin{{table}}[h]\n\
+             \\caption{{Appendix supplementary metrics.}}\\label{{tbl:app-summary}}\n\
+             \\begin{{tabular}}{{@{{}}lcc@{{}}}}\n\
+             \\toprule\n\
+             Case & Cells & Min SJ \\\\\n\
+             \\midrule\n\
+             Appendix-1 & 64 & 0.91 \\\\\n\
+             \\botrule\n\
+             \\end{{tabular}}\n\
+             \\end{{table}}\n\
+             ```\n"
+        ),
     )
     .unwrap();
 }
@@ -252,11 +269,7 @@ fn springer_compiles_clean_and_draft_when_tex_live_is_available() {
         .arg("manyfoot.sty")
         .output()
         .is_ok_and(|o| o.status.success());
-    let has_rsvg = Command::new("rsvg-convert")
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success());
-    if !(has_latexmk && has_manyfoot && has_rsvg) {
+    if !(has_latexmk && has_manyfoot && has_rsvg()) {
         return;
     }
 
