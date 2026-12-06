@@ -1,0 +1,25 @@
+[project]
+title = "A Concise Overview of the Normal Distribution"
+short-title = "The Normal Distribution"
+abstract = "This concise overview summarizes the normal (Gaussian) distribution, presenting its probability density function, cumulative distribution function, and key analytical properties."
+keywords = ["normal distribution", "Gaussian distribution", "probability density function", "central limit theorem"]
+
+[[authors]]
+name = "Ada M. Lovelace"
+orcid = "0000-0001-2345-6789"
+email = "a.lovelace@example.org"
+affiliations = [1]
+corresponding = true
+
+[[affiliations]]
+id = 1
+department = "Department of Computing"
+organization = "Example University"
+city = "London"
+country = "United Kingdom"
+
+[build]
+engine = "pdflatex"
+
+[paper]
+journal = "elsevier"

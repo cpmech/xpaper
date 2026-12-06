@@ -35,7 +35,14 @@ cp target/release/xpaper ~/.local/bin/xpaper
 
 ## Quick Start
 
-Initialize a new paper repository:
+Compile the bundled Elsevier example paper:
+
+```sh
+cd example
+xpaper build
+```
+
+Or initialize a new paper repository:
 
 ```sh
 xpaper init my-paper --journal elsevier
