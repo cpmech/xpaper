@@ -26,6 +26,8 @@ export interface CompletionRequest {
   prefix: string;
   /** The range, in the document, that an insertion replaces. */
   replace: { start: number; end: number };
+  /** Preserve an initial capital letter on inserted labels (`@Alg:` -> `Alg:...`). */
+  capitalizePrefix?: boolean;
   /** The heading whose words a section label is suggested from. */
   heading?: { text: string; level: number };
 }
@@ -305,9 +307,23 @@ export function completionAt(
   offset: number,
 ): CompletionRequest | undefined {
   const before = text.slice(0, offset);
+  const scan = scanCode(text);
+  const inRawLatex = scan.rawLatex.some(
+    (block) =>
+      offset >= block.bodyStart && offset <= block.bodyStart + block.body.length,
+  );
 
-  // Inside code, nothing completes.
-  if (offset > 0 && scanCode(text).masked[offset - 1] !== text[offset - 1]) {
+  // Inside `{=latex}` / `{=tex}` fenced blocks, complete `\ref`/`\cref` and `\cite` keys.
+  if (inRawLatex) {
+    const cite = latexRequest(before, offset, LATEX_CITE, 'citations');
+    if (cite !== undefined) {
+      return cite;
+    }
+    return latexRequest(before, offset, LATEX_REF, 'labels');
+  }
+
+  // Inside non-raw code, nothing completes.
+  if (offset > 0 && scan.masked[offset - 1] !== text[offset - 1]) {
     return undefined;
   }
 
@@ -361,6 +377,7 @@ export function completionAt(
       wanted: wantedFor(prefix),
       prefix,
       replace: { start: open + 1 + marker + 1, end: offset },
+      ...(/^[A-Z]/.test(prefix) ? { capitalizePrefix: true } : {}),
     };
   }
 
@@ -391,10 +408,12 @@ export function completionAt(
     end -= 1;
   }
 
+  const prefix = text.slice(at + 1, end);
   return {
     wanted: 'labels',
-    prefix: text.slice(at + 1, end),
+    prefix,
     replace: { start: at + 1, end },
+    ...(/^[A-Z]/.test(prefix) ? { capitalizePrefix: true } : {}),
   };
 }
 
@@ -477,9 +496,14 @@ export function completionsFor(
         scale,
       );
 
+      const insertText =
+        request.capitalizePrefix && definition.label.length > 0
+          ? `${definition.label[0]?.toUpperCase() ?? ''}${definition.label.slice(1)}`
+          : definition.label;
+
       out.push({
         label: definition.label,
-        insertText: definition.label,
+        insertText,
         kind: 'label',
         detail: describeLabel(definition, index.project),
         documentation:

@@ -318,3 +318,69 @@ test('finds a citation written with LaTeX punctuation too', () => {
   assert.equal(citationAt(text, text.indexOf('hughes:00'))?.key, 'hughes:00');
   assert.equal(citationAt(text, text.indexOf('aravas:23'))?.key, 'aravas:23');
 });
+
+test('finds \\label and \\caption inside raw LaTeX fenced blocks while ignoring comments and code', () => {
+  const source = [
+    '```{=latex}',
+    '\\begin{algorithm}[H]',
+    '\\caption{Return mapping algorithm.}\\label{alg:return-mapping}',
+    '% \\label{alg:ignored}',
+    '\\end{algorithm}',
+    '```',
+    '',
+    '```{=tex}',
+    '\\begin{figure}',
+    '\\caption[Short]{Expanded detail.}\\label{fig:setup}',
+    '\\end{figure}',
+    '```',
+    '',
+    '```latex',
+    '\\label{alg:plain-code}',
+    '```',
+    '',
+    '```',
+    '\\label{eq:plain-fence}',
+    '```',
+    '',
+  ].join('\n');
+
+  const definitions = findDefinitions(source);
+  assert.deepEqual(
+    definitions.map((d) => [d.form, d.label, d.detail]),
+    [
+      ['latex-label', 'alg:return-mapping', 'Return mapping algorithm.'],
+      ['latex-label', 'fig:setup', 'Expanded detail.'],
+    ],
+  );
+
+  for (const definition of definitions) {
+    assert.equal(
+      source.slice(definition.start, definition.end),
+      definition.label,
+    );
+  }
+});
+
+test('finds @Alg: references in prose and comma-separated \\cref/\\cite usages inside raw LaTeX blocks', () => {
+  const source = [
+    'Run @Alg:return-mapping before checking [@fig:setup].',
+    '',
+    '```{=latex}',
+    'See \\cref{eq:a, eq:b} and \\cite{smith:20}. % \\cref{eq:commented}',
+    '@eq:not-prose',
+    '```',
+    '',
+  ].join('\n');
+
+  const usages = findUsages(source);
+  assert.deepEqual(
+    usages.map((u) => [u.kind, u.key, source.slice(u.start, u.end)]),
+    [
+      ['reference', 'alg:return-mapping', '@Alg:return-mapping'],
+      ['reference', 'fig:setup', 'fig:setup'],
+      ['reference', 'eq:a', 'eq:a'],
+      ['reference', 'eq:b', 'eq:b'],
+      ['citation', 'smith:20', 'smith:20'],
+    ],
+  );
+});

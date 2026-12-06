@@ -332,13 +332,13 @@ const LATEX_CITE =
 const LATEX_REF =
   /\\(?:ref|eqref|cref|Cref|autoref|pageref|nameref)\{([^}]*)\}/g;
 
-/** The raw-LaTeX commands an un-migrated project still writes. */
-function findLatexUsages(text: string): Usage[] {
+/** Raw LaTeX usages (`\cite`, `\ref`, `\cref`, ...) with optional `baseOffset`. */
+function findLatexUsages(text: string, baseOffset = 0): Usage[] {
   const out: Usage[] = [];
 
   for (const match of text.matchAll(LATEX_CITE)) {
     const inner = match[1] as string;
-    const base = (match.index ?? 0) + match[0].indexOf('{') + 1;
+    const base = baseOffset + (match.index ?? 0) + match[0].indexOf('{') + 1;
     let offset = 0;
     for (const raw of inner.split(',')) {
       const key = raw.trim();
@@ -351,10 +351,16 @@ function findLatexUsages(text: string): Usage[] {
   }
 
   for (const match of text.matchAll(LATEX_REF)) {
-    const key = (match[1] as string).trim();
-    if (key.length > 0) {
-      const start = (match.index ?? 0) + match[0].indexOf('{') + 1;
-      out.push({ kind: 'reference', key, start, end: start + key.length, form: 'latex' });
+    const inner = match[1] as string;
+    const base = baseOffset + (match.index ?? 0) + match[0].indexOf('{') + 1;
+    let offset = 0;
+    for (const raw of inner.split(',')) {
+      const key = raw.trim();
+      if (key.length > 0) {
+        const start = base + offset + raw.indexOf(key);
+        out.push({ kind: 'reference', key, start, end: start + key.length, form: 'latex' });
+      }
+      offset += raw.length + 1;
     }
   }
 
@@ -365,11 +371,12 @@ function findLatexUsages(text: string): Usage[] {
  * Find every label and citation use in a Markdown document.
  *
  * Code is masked first -- a fenced block or a code span is an example, not a
- * reference -- and bracketed groups are read before bare references, so that
- * `[@eq:x]` counts once.
+ * reference -- while raw LaTeX fenced blocks (`{=latex}` / `{=tex}`) are
+ * scanned for `\cite{...}` and `\ref`/`\cref{...}` usages, and bracketed groups
+ * are read before bare references so `[@eq:x]` counts once.
  */
 export function findUsages(text: string): Usage[] {
-  const { masked } = scanCode(text);
+  const { masked, rawLatex } = scanCode(text);
   const out: Usage[] = [];
   const blanked = masked.split('');
 
@@ -428,6 +435,9 @@ export function findUsages(text: string): Usage[] {
   }
 
   out.push(...findLatexUsages(masked));
+  for (const block of rawLatex) {
+    out.push(...findLatexUsages(maskLatexComments(block.body), block.bodyStart));
+  }
 
   return out.sort((a, b) => a.start - b.start);
 }
@@ -512,7 +522,15 @@ export interface LabelDefinition {
   detail?: string;
 }
 
-/** The result of masking code: the text, and the fence attribute blocks. */
+/** Raw LaTeX fenced block (`{=latex}` / `{=tex}`) preserved for LaTeX scanning. */
+export interface RawLatexBlock {
+  /** Body text inside the fence (between opening and closing fence lines). */
+  body: string;
+  /** Document offset where `body` starts. */
+  bodyStart: number;
+}
+
+/** The result of masking code: the text, fence info strings, and raw LaTeX blocks. */
 export interface CodeScan {
   /** `text` with fenced blocks and code spans replaced by spaces. */
   masked: string;
@@ -523,6 +541,151 @@ export interface CodeScan {
    * offset once added to `infoStart`.
    */
   fences: { info: string; infoStart: number }[];
+  /** Closed raw LaTeX fenced blocks (`{=latex}` or `{=tex}`). */
+  rawLatex: RawLatexBlock[];
+}
+
+/** Does `info` open a raw LaTeX fenced block (`{=latex}`, `{=tex}`, etc.)? */
+function isRawLatexFence(info: string): boolean {
+  const trimmed = info.trim();
+  const inner =
+    trimmed.startsWith('{') && trimmed.endsWith('}')
+      ? trimmed.slice(1, -1).trim()
+      : trimmed;
+  return /^=[ \t]*(?:latex|tex)$/i.test(inner);
+}
+
+/** Replace unescaped `%` comments to end-of-line with spaces, keeping offsets 1:1. */
+function maskLatexComments(body: string): string {
+  const out = body.split('');
+  let i = 0;
+
+  while (i < body.length) {
+    if (body[i] === '%') {
+      let backslashes = 0;
+      for (let k = i - 1; k >= 0 && body[k] === '\\'; k -= 1) {
+        backslashes += 1;
+      }
+      if (backslashes % 2 === 0) {
+        while (i < body.length && body[i] !== '\n') {
+          out[i] = ' ';
+          i += 1;
+        }
+        continue;
+      }
+    }
+    i += 1;
+  }
+
+  return out.join('');
+}
+
+/** Scan balanced `{...}` starting at `openBrace`, returning inner content or undefined. */
+function readBalancedGroup(text: string, openBrace: number): string | undefined {
+  if (text[openBrace] !== '{') {
+    return undefined;
+  }
+
+  let depth = 0;
+  let i = openBrace;
+  while (i < text.length) {
+    const ch = text[i] as string;
+    if (ch === '\\' && i + 1 < text.length) {
+      i += 2;
+      continue;
+    }
+    if (ch === '{') {
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        return text.slice(openBrace + 1, i);
+      }
+    }
+    i += 1;
+  }
+
+  return undefined;
+}
+
+/** Extract the nearest `\caption{...}` text around `labelOffset` in a raw LaTeX block. */
+function extractLatexCaption(cleanBody: string, labelOffset: number): string | undefined {
+  const captions: { start: number; text: string }[] = [];
+  const cmd = '\\caption';
+  let pos = 0;
+
+  while (pos < cleanBody.length) {
+    const at = cleanBody.indexOf(cmd, pos);
+    if (at < 0) {
+      break;
+    }
+    const afterCmd = at + cmd.length;
+    if (afterCmd < cleanBody.length && /[A-Za-z]/.test(cleanBody[afterCmd] as string)) {
+      pos = afterCmd;
+      continue;
+    }
+
+    let cursor = afterCmd;
+    while (cursor < cleanBody.length && /\s/.test(cleanBody[cursor] as string)) {
+      cursor += 1;
+    }
+
+    // Optional `[short caption]` before `{full caption}`.
+    if (cleanBody[cursor] === '[') {
+      let brackets = 0;
+      let braces = 0;
+      while (cursor < cleanBody.length) {
+        const ch = cleanBody[cursor] as string;
+        if (ch === '\\' && cursor + 1 < cleanBody.length) {
+          cursor += 2;
+          continue;
+        }
+        if (ch === '{') {
+          braces += 1;
+        } else if (ch === '}' && braces > 0) {
+          braces -= 1;
+        } else if (ch === '[' && braces === 0) {
+          brackets += 1;
+        } else if (ch === ']' && braces === 0) {
+          brackets -= 1;
+          if (brackets === 0) {
+            cursor += 1;
+            break;
+          }
+        }
+        cursor += 1;
+      }
+      while (cursor < cleanBody.length && /\s/.test(cleanBody[cursor] as string)) {
+        cursor += 1;
+      }
+    }
+
+    if (cleanBody[cursor] === '{') {
+      const inner = readBalancedGroup(cleanBody, cursor);
+      if (inner !== undefined) {
+        const normalized = inner.replace(/\s+/g, ' ').trim();
+        if (normalized.length > 0) {
+          captions.push({ start: at, text: normalized });
+        }
+      }
+    }
+
+    pos = afterCmd;
+  }
+
+  if (captions.length === 0) {
+    return undefined;
+  }
+
+  let best: string | undefined;
+  for (const cap of captions) {
+    if (cap.start <= labelOffset) {
+      best = cap.text;
+    } else {
+      break;
+    }
+  }
+  return best ?? captions[0]?.text;
 }
 
 /** Are the braces in `s` balanced, ignoring those inside quotes? */
@@ -610,6 +773,7 @@ export function scanCode(text: string): CodeScan {
   const all = lines(text);
   const masked = text.split('');
   const fences: { info: string; infoStart: number }[] = [];
+  const rawLatex: RawLatexBlock[] = [];
   let i = 0;
 
   while (i < all.length) {
@@ -651,6 +815,12 @@ export function scanCode(text: string): CodeScan {
       continue;
     }
 
+    if (next < close && isRawLatexFence(info)) {
+      const bodyStart = (all[next] as { start: number }).start;
+      const bodyEnd = (all[close] as { start: number }).start;
+      rawLatex.push({ body: text.slice(bodyStart, bodyEnd), bodyStart });
+    }
+
     for (let j = line.start; j < (all[close] as { text: string; end: number }).end; j += 1) {
       masked[j] = masked[j] === '\n' ? '\n' : ' ';
     }
@@ -658,7 +828,7 @@ export function scanCode(text: string): CodeScan {
     i = close + 1;
   }
 
-  return { masked: masked.join(''), fences };
+  return { masked: masked.join(''), fences, rawLatex };
 }
 
 /** Blank single-line code spans in one line. */
@@ -705,7 +875,7 @@ function maskCodeSpans(
  * completion and jump-to-definition.
  */
 export function findDefinitions(text: string): LabelDefinition[] {
-  const { masked, fences } = scanCode(text);
+  const { masked, fences, rawLatex } = scanCode(text);
   const out: LabelDefinition[] = [];
 
   const push = (definition: LabelDefinition): void => {
@@ -768,14 +938,15 @@ export function findDefinitions(text: string): LabelDefinition[] {
     push({ label: value, prefix, start, end, form: 'fence-label', detail });
   }
 
-  // `\label{...}` in raw LaTeX.
+  // `\label{...}` in raw LaTeX (un-fenced prose or `{=latex}` / `{=tex}` blocks).
   for (const match of masked.matchAll(/\\label\{([^{}]+)\}/g)) {
-    const label = (match[1] as string).trim();
+    const raw = match[1] as string;
+    const label = raw.trim();
     if (label.length === 0 || label.includes('\\')) {
       continue;
     }
 
-    const start = (match.index ?? 0) + match[0].indexOf('{') + 1;
+    const start = (match.index ?? 0) + match[0].indexOf('{') + 1 + raw.indexOf(label);
     push({
       label,
       prefix: isLabelKey(label) ? label.slice(0, label.indexOf(':')).toLowerCase() : undefined,
@@ -783,6 +954,28 @@ export function findDefinitions(text: string): LabelDefinition[] {
       end: start + label.length,
       form: 'latex-label',
     });
+  }
+
+  for (const block of rawLatex) {
+    const clean = maskLatexComments(block.body);
+    for (const match of clean.matchAll(/\\label\{([^{}]+)\}/g)) {
+      const raw = match[1] as string;
+      const label = raw.trim();
+      if (label.length === 0 || label.includes('\\')) {
+        continue;
+      }
+
+      const localIndex = match.index ?? 0;
+      const start = block.bodyStart + localIndex + match[0].indexOf('{') + 1 + raw.indexOf(label);
+      push({
+        label,
+        prefix: isLabelKey(label) ? label.slice(0, label.indexOf(':')).toLowerCase() : undefined,
+        start,
+        end: start + label.length,
+        form: 'latex-label',
+        detail: extractLatexCaption(clean, localIndex),
+      });
+    }
   }
 
   return out.sort((a, b) => a.start - b.start);

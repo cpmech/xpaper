@@ -442,3 +442,88 @@ test('a label with no picture is documented as it was', () => {
   assert.equal(items[0]?.documentation.includes('!['), false);
   assert.ok(items[0]?.documentation.includes('`eq:energy`'));
 });
+
+test('preserves capitalized prefix on @Alg: and [@Fig: completions without capitalizing \\cref{', () => {
+  const contents: Record<string, string> = {
+    '/paper/01-a.md': [
+      '```{=latex}',
+      '\\begin{algorithm}[H]',
+      '\\caption{Return mapping.}',
+      '\\label{alg:return-mapping}',
+      '\\end{algorithm}',
+      '```',
+      '',
+      '![A plot.](figures/plot.svg){#fig:plot}',
+      '',
+      '$$ x $$ {#eq:energy}',
+      '',
+    ].join('\n'),
+  };
+  const project: Project = {
+    root: '/paper',
+    configPath: '/paper/xpaper.toml',
+    title: 'A Paper',
+    files: [{ path: '/paper/01-a.md', name: '01-a.md', section: 'section' }],
+    bibFiles: [],
+    pictures: new Map(),
+    buildDir: '/paper/build',
+    missing: [],
+  };
+  const index = buildIndex(project, (path) => contents[path]);
+
+  const bareUpper = completionAt('See @Alg:', 9);
+  assert.equal(bareUpper?.wanted, 'labels');
+  assert.equal(bareUpper?.capitalizePrefix, true);
+  const algUpperItems = completionsFor(bareUpper!, index, '/paper/01-a.md');
+  assert.equal(algUpperItems[0]?.label, 'alg:return-mapping');
+  assert.equal(algUpperItems[0]?.insertText, 'Alg:return-mapping');
+
+  const bracketUpper = completionAt('See [@Fig:', 10);
+  assert.equal(bracketUpper?.wanted, 'labels');
+  assert.equal(bracketUpper?.capitalizePrefix, true);
+  const figUpperItems = completionsFor(bracketUpper!, index, '/paper/01-a.md');
+  assert.equal(figUpperItems[0]?.label, 'fig:plot');
+  assert.equal(figUpperItems[0]?.insertText, 'Fig:plot');
+
+  const bareLower = completionAt('See @alg:', 9);
+  assert.equal(bareLower?.capitalizePrefix, undefined);
+  const algLowerItems = completionsFor(bareLower!, index, '/paper/01-a.md');
+  assert.equal(algLowerItems[0]?.insertText, 'alg:return-mapping');
+
+  const rawTexPrefix = '```{=latex}\n\\Cref{alg:';
+  const rawCref = completionAt(`${rawTexPrefix}\n\`\`\``, rawTexPrefix.length);
+  assert.equal(rawCref?.wanted, 'labels');
+  assert.equal(rawCref?.capitalizePrefix, undefined);
+  const rawItems = completionsFor(rawCref!, index, '/paper/01-a.md');
+  assert.equal(rawItems[0]?.label, 'alg:return-mapping');
+  assert.equal(rawItems[0]?.insertText, 'alg:return-mapping');
+});
+
+test('completes \\cref{ and \\cite{ inside raw LaTeX fenced blocks while ignoring Markdown markers', () => {
+  const index = indexOf();
+
+  const crefDoc = '```{=latex}\nSee \\cref{eq:';
+  const crefReq = completionAt(`${crefDoc}\n\`\`\``, crefDoc.length);
+  assert.equal(crefReq?.wanted, 'labels');
+  assert.deepEqual(
+    completionsFor(crefReq!, index, '/paper/01-a.md').map((item) => item.label),
+    ['eq:energy', 'eq:other'],
+  );
+
+  const citeDoc = '```{=latex}\nSee \\cite{ara';
+  const citeReq = completionAt(`${citeDoc}\n\`\`\``, citeDoc.length);
+  assert.equal(citeReq?.wanted, 'citations');
+  assert.deepEqual(
+    completionsFor(citeReq!, index, '/paper/01-a.md').map((item) => item.insertText),
+    ['aravas:23'],
+  );
+
+  const atInsideRaw = '```{=latex}\n@eq:';
+  assert.equal(completionAt(`${atInsideRaw}\n\`\`\``, atInsideRaw.length), undefined);
+
+  const attrInsideRaw = '```{=latex}\n$$ {#';
+  assert.equal(completionAt(`${attrInsideRaw}\n\`\`\``, attrInsideRaw.length), undefined);
+
+  const plainCode = '```latex\n\\cref{eq:';
+  assert.equal(completionAt(`${plainCode}\n\`\`\``, plainCode.length), undefined);
+});
