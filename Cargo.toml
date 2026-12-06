@@ -1,0 +1,25 @@
+[package]
+name = "xpaper"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/cpmech/xpaper"
+description = "Build journal papers from Markdown"
+
+[lib]
+name = "xpaper"
+path = "src/lib.rs"
+
+[[bin]]
+name = "xpaper"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4.6", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+pulldown-cmark = { version = "0.13", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,52 @@
+\documentclass[${mdpi-journal},article,${mdpi-status},${mdpi-author-mode}]{Definitions/mdpi}
+% natbib: mdpi.cls loads natbib internally with sort&compress and Definitions/mdpi.bst.
+\firstpage{1}
+\makeatletter
+\setcounter{page}{\@firstpage}
+\makeatother
+\pubvolume{1}
+\issuenum{1}
+\articlenumber{0}
+\pubyear{2026}
+\copyrightyear{2026}
+\datereceived{}
+\dateaccepted{}
+\datepublished{}
+\hreflink{https://doi.org/}
+
+\usepackage{newtxtt}
+\usepackage{algpseudocode}
+\usepackage{listings}
+\usepackage{listingsutf8}
+\input{listings-rust.tex}
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{%
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox\pandoc@box%
+  \fi%
+}
+\makeatother
+\usepackage{iftex}
+\makeatletter
+\let\mdpi@orig@ifXeTeX\ifXeTeX
+\let\ifXeTeX\iffalse
+\input{commands.tex}
+\let\ifXeTeX\mdpi@orig@ifXeTeX
+\makeatother${macros}
+\AtBeginDocument{%
+  \crefname{listing}{Code}{Code}%
+  \Crefname{listing}{Code}{Code}%
+}
+\newenvironment{mdpiappendices}{\appendixtitles{yes}\appendixstart\appendix}{}
+
+\Title{${title}}
+\TitleCitation{${title}}
+${authors-block}
+\abstract{${abstract}}
+\keyword{${keywords-semicolon}}
+${linenumbers}${tightlist}\begin{document}

@@ -1,0 +1,527 @@
+\setcounter{MaxMatrixCols}{20}
+\usepackage{accents}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{calc}
+\usepackage{mathtools}
+\usepackage{cancel}
+\usepackage{arydshln}
+\usepackage{graphicx} % needed here for scalebox
+\usepackage{iftex} % needed to handle differences between LaTeX and XeLaTeX
+\usepackage{xspace}
+
+% for NiceTabular
+\usepackage{siunitx}
+\usepackage{nicematrix} 
+
+% XeLaTeX is used for its nicer fonts: New Computer Modern (fontsetup) + Libertinus Math (unicode-math), which need XeTeX or LuaTeX
+\ifXeTeX
+  \usepackage[default]{fontsetup}
+  \usepackage{unicode-math}
+  \setmathfont{Libertinus Math}
+\fi
+
+% Essential
+\newcommand{\afterList}{\vspace{0.5em}\noindent} % Remove space and indentation of text just after a bullet list
+\newcommand{\paraLabel}[1]{\vspace{0.5em}\noindent\textbf{#1}:} % Add a label (like "Example") to a new paragraph without indentation
+\newcommand{\fitEquation}[1]{\resizebox{\hsize}{!}{${#1}$}} % Make sure an equation fits the line width
+\newcommand{\red}[1]{{\color{red!70!black}{#1}}} % Dark red text
+\newcommand{\green}[1]{{\color{green!50!black}{#1}}} % Dark green text
+\newcommand{\blue}[1]{{\color{blue!60!black}{#1}}} % Dark blue text
+\newcommand{\tblC}{\centering\arraybackslash} % Table: centering command
+\newcommand{\tblL}{\raggedright\arraybackslash} % Table: left-aligned with an uneven, jagged right edge command
+\newcommand{\tblR}{\raggedleft\arraybackslash} % Table: right-aligned with an uneven, jagged left edge command
+\newcommand{\desc}[1]{\text{{#1:}}\quad} % Add a "description" text before a formula
+\newcommand{\txt}[1]{{\mathrm{#1}}} % Make math text straight up, non-italicized ("math roman"). Used mostly for subscripts
+\newcommand{\ubar}[1]{\underaccent{\bar}{#1}} % under-bar
+\newcommand{\kmc}[1]{\ubar{\tilde{#1}}} % Kelvin-Mandel component
+\newcommand{\mathematica}{{\texttt{Wolfram Mathematica}\copyright{}~}}
+
+% Essential math symbols
+\ifXeTeX
+  \providecommand{\bm}[1]{\symbfup{#1}} % Bold symbols. MUST be providecommand because journal classes (e.g., Wiley) may define \bm first
+  \newcommand{\Rnums}{\scalebox{0.85}{$\symbfit{R}$}} % Real numbers indicator (need a different symbol to differentiate from 4th order tensors)
+\else
+  \providecommand{\bm}[1]{\boldsymbol{\mathrm{#1}}}
+  \newcommand{\Rnums}{\scalebox{0.85}{$\boldsymbol{R}$}}
+\fi
+\newcommand{\eps}{\varepsilon} % Curly epsilon
+\newcommand{\dotphi}{\mkern+3mu\doT{\mkern-3mu\phi}} % ϕ symbol with a better placed over dot
+\newcommand{\dotzb}{\mkern-4mu\doT{\mkern+4mu \underline{\mathrm{b}}}} % b array symbol with a better placed over dot
+\newcommand{\dotf}{\mkern+4mu\doT{\mkern-4mu f}} % f symbol with a better placed over dot
+\newcommand{\odyad}{\,\overline{\otimes}\,} % ⊗ symbol with small spaces all around
+\newcommand{\udyad}{\,\underline{\otimes}\,} % underlined ⊗ symbol with small spaces all around
+
+% Arrays
+\newcommand{\ary}[1]{\underline{\mathrm{#1}}} % A generic array (set/group of values; not a vector/tensor)
+\newcommand{\aryK}[1]{\underline{\bm{#1}}} % (for GreeK characters) A generic array (set/group of values; not a vector/tensor)
+
+% Tensors
+\newcommand{\tensorI}[1]{\vec{\bm{#1}}} % First order tensors
+\newcommand{\tensorII}[1]{\bm{#1}} % Second order tensors
+\newcommand{\tensorIII}[1]{\mathsf{#1}} % Third order tensors
+\ifXeTeX
+  \newcommand{\tensorIV}[1]{\symbb{#1}} % Fourth order tensors
+\else
+  \newcommand{\tensorIV}[1]{\boldsymbol{\mathbb{#1}}}
+\fi
+
+% General vectors and matrices (not Tensors)
+\newcommand{\vek}[1]{{\bm{#1}}} % Vector
+\newcommand{\mat}[1]{{\bm{#1}}} % Matrix
+
+% General matrix representation of tensors
+\newcommand{\vekI}[1]{\underset{\scriptscriptstyle \txt{V3}}{\bm{#1}}} % Vector form of tensorI
+\newcommand{\vekII}[1]{\underset{\scriptscriptstyle \txt{V9}}{\bm{#1}}} % Vector form of tensorII
+\newcommand{\matII}[1]{\underset{\scriptscriptstyle \txt{M3}}{\bm{#1}}} % Matrix form of tensorII
+\newcommand{\matIIIa}[1]{\underset{\scriptscriptstyle \txt{M9.3}}{\bm{#1}}} % Matrix form of tensorIII (Case A)
+\newcommand{\matIIIb}[1]{\underset{\scriptscriptstyle \txt{M3.9}}{\bm{#1}}} % Matrix form of tensorIII (Case B)
+\newcommand{\matIV}[1]{\underset{\scriptscriptstyle \txt{M9}}{\bm{#1}}} % Matrix form of tensorIV
+
+% Kelvin-Mandel representation of 2nd order tensors
+\newcommand{\vekIIm}[1]{\underset{\scriptscriptstyle \txt{V9}}{\bm{\tilde{#1}}}} % Kelvin-Mandel vector form of tensorII
+\newcommand{\vekIIr}[1]{\underset{\scriptscriptstyle \txt{V6}}{\bm{\tilde{#1}}}} % Reduced Kelvin-Mandel vector form of tensorII
+\newcommand{\vekIIx}[1]{\underset{\scriptscriptstyle \txt{V4}}{\bm{\tilde{#1}}}} % 2D reduced Kelvin-Mandel vector form of tensorII
+
+% Kelvin-Mandel representation of 3rd order tensors (Case A)
+\newcommand{\matIIIam}[1]{\underset{\scriptscriptstyle {\txt{M9.3}}}{\bm{\tilde{#1}}}} % Kelvin-Mandel matrix form of tensorIII (Case A)
+\newcommand{\matIIIar}[1]{\underset{\scriptscriptstyle {\txt{M6.3}}}{\bm{\tilde{#1}}}} % Reduced Kelvin-Mandel matrix form of tensorIII (Case A)
+\newcommand{\matIIIax}[1]{\underset{\scriptscriptstyle {\txt{M4.3}}}{\bm{\tilde{#1}}}} % 2D reduced Kelvin-Mandel vector form of tensorIII (Case A)
+
+% Kelvin-Mandel representation of 3rd order tensors (Case B)
+\newcommand{\matIIIbm}[1]{\underset{\scriptscriptstyle {\txt{M3.9}}}{\bm{\tilde{#1}}}} % Kelvin-Mandel matrix form of tensorIII (Case B)
+\newcommand{\matIIIbr}[1]{\underset{\scriptscriptstyle {\txt{M3.6}}}{\bm{\tilde{#1}}}} % Reduced Kelvin-Mandel matrix form of tensorIII (Case B)
+\newcommand{\matIIIbx}[1]{\underset{\scriptscriptstyle {\txt{M3.4}}}{\bm{\tilde{#1}}}} % 2D reduced Kelvin-Mandel vector form of tensorIII (Case B)
+
+% Kelvin-Mandel representation of 4th order tensors
+\newcommand{\matIVm}[1]{\underset{\scriptscriptstyle {\txt{M9}}}{\bm{\tilde{#1}}}} % Kelvin-Mandel matrix form of tensorIV
+\newcommand{\matIVr}[1]{\underset{\scriptscriptstyle {\txt{M6}}}{\bm{\tilde{#1}}}} % Reduced Kelvin-Mandel matrix form of tensorIV
+\newcommand{\matIVx}[1]{\underset{\scriptscriptstyle {\txt{M4}}}{\bm{\tilde{#1}}}} % 2D reduced Kelvin-Mandel vector form of tensorIV
+
+% Operators and math functions
+\newcommand{\tanhc}{\operatorname{tanhc}} % tanh(x) / x: Hyperbolic tangent divided by the argument
+\newcommand{\sech}{\operatorname{sech}} % Hyperbolic secant
+\newcommand{\modOp}{\operatorname{\%}} % Modulo operator
+\newcommand{\expmo}{\operatorname{expm1}} % Exp-minus-one operator
+\newcommand{\sgn}{\operatorname{sgn}} % Sign operator
+\newcommand{\dsd}{\operatorname{dsd}} % Duo-sum-dyad operator
+\newcommand{\ssd}{\operatorname{ssd}} % Self-sum-dyad operator
+\newcommand{\qsd}{\operatorname{qsd}} % Quad-sum-dyad operator
+\newcommand{\trace}{\operatorname{tr}} % Trace operator
+\newcommand{\isoPart}{\operatorname{iso}} % Isotropic part operator
+\newcommand{\devPart}{\operatorname{dev}} % Deviatoric part operator
+\newcommand{\symPart}{\operatorname{sym}} % Symmetric part operator
+\newcommand{\symdevPart}{\operatorname{symdev}} % Symmetric-deviatoric operator
+\newcommand{\skwPart}{\operatorname{skw}} % Skew part operator
+\newcommand{\norm}[1]{\lVert#1\rVert} % Norm function
+\newcommand{\Abs}[1]{\vert{#1}\vert} % Abs function
+\newcommand{\suchThat}{{\;|\;}} % Set symbol for "such that"
+\newcommand{\realpart}{\operatorname{\mathrm{Re}}} % Returns a real part of a number
+\newcommand{\Assembly}{\mathop{\text{\Large{A}}}\limits^{\nelem}_{e=1}} % Assembly operator
+\newcommand{\toMatrix}{\stackrel{\raisebox{-0.6ex}{\tiny M}}{\longleftarrow}} % Left arrow indicating a conversion "to matrix"
+\newcommand{\toTensor}{\stackrel{\raisebox{-0.6ex}{\tiny T}}{\longleftarrow}} % Left arrow indicating a conversion "to tensor"
+\newcommand{\ddop}{\mathbin{:}} % Double-dot operator (double contraction)
+\newcommand{\sqrtII}{{\scriptscriptstyle\sqrt{2}}} % Small sqrt(2)
+\newcommand{\lopital}{L'H\^opital's rule\xspace} % The version with "s" is the old one). The French don't say the "H" and the "s", so it's pronounced loh-pee-tahl
+
+% Functions related to differentiation
+\newcommand{\dd}[1]{\mathrm{d}{#1}} % Infinitesimal increment function
+\newcommand{\diV}{\operatorname{div}} % Divergence
+\newcommand{\curl}{\operatorname{curl}} % Curl
+\newcommand{\Grad}[1]{{\vec{\bm{\nabla}}\mkern-2mu}{#1}} % Gradient of scalar field
+\newcommand{\Gradd}[1]{{\bm{\nabla}\mkern-2mu}{#1}} % Gradient of vector field
+\newcommand{\Laplacian}[1]{{\nabla^2}{#1}} % Laplacian operator
+
+% Differentiation
+\newcommand{\diF}[2]{\frac{\dd{#1}}{\dd{#2}}} % Derivative
+\newcommand{\diFhz}[2]{{\dd{#1}}/{\dd{#2}}} % Derivative (horizontal version)
+\newcommand{\diFF}[2]{\frac{\mathrm{d}^2{#1}}{\dd{#2}^2}} % Second derivative
+\newcommand{\diFn}[3]{\frac{\mathrm{d}^{#1}{#2}}{\dd{#3}^{#1}}} % High order (n) derivative
+\newcommand{\diFFdyad}[2]{\frac{\mathrm{d}^2{#1}}{\dd{#2}\otimes\dd{#2}}} % Second derivative resulting in a dyad
+\newcommand{\pdiFFdyad}[2]{\frac{\partial^2{#1}}{\partial{#2}\otimes\partial{#2}}} % Second partial derivative resulting in a dyad
+\newcommand{\pdiF}[2]{\frac{\partial{#1}}{\partial{#2}}} % Partial derivative
+\newcommand{\pdiFhz}[2]{{\partial{#1}}/{\partial{#2}}} % Partial derivative (horizontal version)
+\newcommand{\pdiFsm}[2]{\tfrac{\partial{#1}}{\partial{#2}}} % Partial derivative (small fraction version)
+\newcommand{\pdiFF}[2]{\frac{\partial^2{#1}}{\partial{#2}^2}} % Second partial derivative
+\newcommand{\pdiFFsm}[2]{\tfrac{\partial^2{#1}}{\partial{#2}^2}} % Second partial derivative (small fraction version)
+\newcommand{\pdiFFx}[3]{\frac{\partial^2{#1}}{\partial{#2}\partial{#3}}} % Mixed partial derivative
+\newcommand{\tdiF}[1]{\frac{\dd{#1}}{\dd{t}}} % Time derivative
+\newcommand{\mdiF}[2]{\frac{\mathrm{d}^{#1}{#2}}{\dd{t}}} % Material time derivative
+
+% Differentials and pseudo time derivative
+\newcommand{\doD}[1]{{\Delta{#1}}} % "do delta" => finite increment
+\newcommand{\doP}[1]{{#1}'} % "do prime" => prime-derivative
+\newcommand{\doT}[1]{\accentset{\mbox{\small\bfseries .}}{#1}} % "do time" => single dot (time derivative)
+\newcommand{\doTT}[1]{\accentset{\mbox{\small\bfseries ..}}{#1}} % "do time time" => double dot (2nd time derivative)
+
+% Domain (Body) and boundaries
+\newcommand{\Domain}{\Omega} % Body domain symbol
+\newcommand{\DomainO}{\Omega^o} % Original body domain symbol
+\newcommand{\DomainE}{\Omega^e} % (Finite) element domain symbol
+\newcommand{\Boundary}{\Gamma} % Boundary symbol
+\newcommand{\BoundaryO}{\Gamma^o} % Original boundary symbol
+\newcommand{\BoundaryE}{\Gamma^e} % (Finite) element boundary symbol
+\newcommand{\BoundaryD}{\Gamma_D} % Dirichlet boundary
+\newcommand{\BoundaryOD}{\Gamma^o_D} % Original Dirichlet boundary
+\newcommand{\BoundaryED}{\Gamma^e_D} % (Finite) element Dirichlet boundary
+\newcommand{\BoundaryN}{\Gamma_N} % Neumann boundary
+\newcommand{\BoundaryON}{\Gamma^o_N} % Original Neumann boundary
+\newcommand{\BoundaryEN}{\Gamma^e_N} % (Finite) element Neumann boundary
+\newcommand{\BoundaryR}{\Gamma_R} % Robin boundary
+
+% Integration
+\newcommand{\intA}[1]{\int_{A}{#1}\;\dd{A}}
+\newcommand{\intV}[1]{\int_{V}{#1}\;\dd{V}}
+\newcommand{\intOm}[1]{\int_{\Omega}{#1}\;\dd{\Omega}}
+\newcommand{\intOmO}[1]{\int_{\Omega^o}{#1}\;\dd{\Omega}}
+\newcommand{\intOmE}[1]{\int_{\Omega^e}{#1}\;\dd{\Omega}}
+\newcommand{\intOmEbar}[1]{\int_{\bar{\Omega}^e}{#1}\;\dd{\Omega}}
+\newcommand{\intGam}[1]{\int_{\Gamma}{#1}\;\dd{\Gamma}}
+\newcommand{\intGamE}[1]{\int_{\Gamma^e_N}{#1}\;\dd{\Gamma}}
+\newcommand{\intGamD}[1]{\int_{\BoundaryD}{#1}\;\dd{\Gamma}}
+\newcommand{\intGamN}[1]{\int_{\BoundaryN}{#1}\;\dd{\Gamma}}
+\newcommand{\intGamNR}[1]{\int_{\BoundaryN\cup\BoundaryR}{#1}\;\dd{\Gamma}}
+\newcommand{\intLU}[4]{\int_{#1}^{#2}{#3}\;\dd{{#4}}}
+\newcommand{\intL}[3]{\int_{#1}{#2}\;\dd{{#3}}}
+
+% Decorations
+\newcommand{\UB}[2]{\underbrace{#1}_{#2}} % Underbrace
+\newcommand{\At}[2]{\left.{#1}\right\rvert_{#2}} % Vertical line indicating "evaluation at"
+\newcommand{\pminus}{\phantom{-}} % Horizontal space corresponding to the minus symbols to help in aligning matrix entries
+
+% Auxiliary functions
+\newcommand{\tquad}[1]{\quad\text{#1}\quad} % Add space, then text, then space
+\newcommand{\tqquad}[1]{\qquad\text{#1}\qquad} % Add larger space, then text, then larger space
+
+% Counters
+\newcommand{\nsig}{{n_\sigma}} % Number of stress/strain components in the Kelvin-Mandel representation
+\newcommand{\nziv}{{n_\txt{z}}} % Number of internal variables
+\newcommand{\ndim}{{\tt n_D}} % Spatial dimension
+\newcommand{\npoint}{{\tt n_P}} % Number of points
+\newcommand{\nnode}{{\tt n_N}} % Number of nodes
+\newcommand{\nnodeLBB}{{\tt \underline{n}_N}} % Number of nodes for LBB condition
+\newcommand{\npointLBB}{{\tt \underline{n}_P}} % Number of points for LBB condition
+\newcommand{\nelem}{{\tt n_E}} % Number of elements
+\newcommand{\nunk}{{\tt n_U}} % Number of unknowns
+\newcommand{\ngiv}{{\tt n_G}} % Number of given values
+\newcommand{\ndofPerNode}{{\tt n_{DOF}}} % Number of scalar degrees of freedom per node
+\newcommand{\nVecDofPerNode}{{\tt n_{uDOF}}} % Number of vector degrees of freedom per node
+
+% Indicators for (time) updates
+\newcommand{\sscur}[1]{#1_{\bm{0}}} % Subscript current state
+\newcommand{\ssnew}[1]{#1_{\bm{1}}} % Subscript new state
+\newcommand{\sscurX}[2]{#1_{\txt{#2}|\bm{0}}} % Subscript current (with extra symbol on the subscript)
+\newcommand{\ssnewX}[2]{#1_{\txt{#2}|\bm{1}}} % Subscript new (with extra symbol on the subscript)
+\newcommand{\AtCur}[1]{\left.{#1}\right\rvert_{\bm{0}}} % Vertical bar indicating evaluation at the current state
+\newcommand{\AtNew}[1]{\left.{#1}\right\rvert_{\bm{1}}} % Vertical bar indicating evaluation at the new state
+
+% Principal invariants
+\newcommand{\princI}[1]{{I}_{#1}}
+\newcommand{\princII}[1]{{I\!I}_{#1}}
+\newcommand{\princIII}[1]{{I\!I\!I}_{#1}}
+
+% Sets of tensors
+\newcommand{\LinII}{\mathrm{\bm{L}in}} % Space of T2
+\newcommand{\SymII}{\mathrm{\bm{S}ym}} % Space of symmetric T2
+\newcommand{\SymIIgp}{\mathrm{\bm{S}ym}_\mathrm{gp}} % Space of symmetric T2 (generalized plane)
+\newcommand{\SymIIIa}{\mathrm{\mathsf{S}ym}_A} % Space of minor-symmetric T3 case A
+\newcommand{\SymIIIb}{\mathrm{\mathsf{S}ym}_B} % Space of minor-symmetric T3 case B
+\ifXeTeX
+  \newcommand{\SymIV}{\mathrm{\symbb{S}ym}} % Space of symmetric T4
+\else
+  \newcommand{\SymIV}{\boldsymbol{\mathbb{S}}\mathrm{ym}} % Space of symmetric T4
+\fi
+\newcommand{\forallLinII}[1]{\forall\tensorII{#1}\in\LinII} % All in LinII
+\newcommand{\forallSymII}[1]{\forall\tensorII{#1}\in\SymII} % All in SymII
+\newcommand{\forallSymIIx}[2]{\forall\tensorII{#1},\tensorII{#2}\in\SymII} % All in SymII (extended version)
+\newcommand{\forallSymIIbi}[1]{\forall\tensorII{#1}\in\SymIIgp} % All in SymII (generalized plane)
+\newcommand{\forallSymIIbiX}[2]{\forall\tensorII{#1},\tensorII{#2}\in\SymIIgp} % All in SymIIgp extended
+\newcommand{\forallSymIIIa}[1]{\forall\tensorIII{#1}\in\SymIIIa} % All in SymIII case A
+\newcommand{\forallSymIIIb}[1]{\forall\tensorIII{#1}\in\SymIIIb} % All in SymIIB case B
+\newcommand{\forallSymIV}[1]{\forall\tensorIV{#1}\in\SymIV} % All in SymIV
+
+% FEM: auxiliary functions
+\newcommand{\connectivity}{\mathcal{C}} % Local to global mapping (connectivity version)
+\newcommand{\locToGlob}{\mathcal{M}} % Local to global mapping (DOF index version)
+
+% FEM: indices
+\newcommand{\idim}{i} % Index for dimension
+\newcommand{\jdim}{j} % Index for dimension
+\newcommand{\iidim}{{\bar{\imath}}} % Mapped index i
+\newcommand{\jjdim}{{\bar{\jmath}}} % Mapped index j
+\newcommand{\iloc}{{\hat{\imath}}} % Local i index
+\newcommand{\jloc}{{\hat{\jmath}}} % Local j index
+\newcommand{\iglob}{I} % Global i index
+\newcommand{\jglob}{J} % Global j index
+
+% FEM: coupled systems
+\newcommand{\Keuu}{\underset{u   u   }{\mat{K}}^e}
+\newcommand{\Keup}{\underset{u   \phi}{\mat{K}}^e}
+\newcommand{\Kepu}{\underset{\phi   u}{\mat{K}}^e}
+\newcommand{\Kepp}{\underset{\phi\phi}{\mat{K}}^e}
+\newcommand{\Keupl}{\underset{u\,\txt{pl}}{\mat{K}}^e}
+\newcommand{\Keupg}{\underset{u\,\txt{pg}}{\mat{K}}^e}
+\newcommand{\Keplu}{\underset{\txt{pl}\,u}{\mat{K}}^e}
+\newcommand{\Kepgu}{\underset{\txt{pg}\,u}{\mat{K}}^e}
+\newcommand{\Keplpl}{\underset{\txt{pl}\,\txt{pl}}{\mat{K}}^e}
+\newcommand{\Keplpg}{\underset{\txt{pl}\,\txt{pg}}{\mat{K}}^e}
+\newcommand{\Kepgpl}{\underset{\txt{pg}\,\txt{pl}}{\mat{K}}^e}
+\newcommand{\Kepgpg}{\underset{\txt{pg}\,\txt{pg}}{\mat{K}}^e}
+\newcommand{\Keupb}{\underset{u\,\txt{p}\beta}{\mat{K}}^e}
+\newcommand{\Kepbu}{\underset{\txt{p}\beta\,u}{\mat{K}}^e}
+\newcommand{\Kepbpg}{\underset{\txt{p}\beta\,\txt{p}\gamma}{\mat{K}}^e}
+
+% Integral functional: symbols
+\newcommand{\iSYM}{{\tt I}} % Symbol for the "I" functional
+\newcommand{\iSYMa}{{\tt I}} % Symbol for the "Iₐ" functional
+\newcommand{\iSYMm}{I} % Symbol for the "Iₘ" functional
+\newcommand{\kSYM}{{\tt K}} % Symbol for the "K" functional
+\newcommand{\kSYMa}{{\tt K}} % Symbol for the "Kₐ" functional
+\newcommand{\kSYMm}{K} % Symbol for the "Kₘ" functional
+
+% Integral functional: "I" functions
+\newcommand{\iNS}[1]{\iSYM^{\tt ns}[#1]} % I-ns functional
+\newcommand{\iNSG}[1]{\iSYM^{\overline{\tt ns}}[#1]} % I-ns functional (boundary "Gamma" version)
+\newcommand{\iBV}[1]{\iSYM^{\tt bv}[\tensorI{#1}]} % I-bv functional
+\newcommand{\iBVx}[2]{\iSYM^{\tt bv}[{#1}\tensorI{#2}]} % I-bv functional with extra symbol
+\newcommand{\iNV}[1]{\iSYM^{\tt nv}[\tensorI{#1}]} % I-nv functional
+\newcommand{\iNVx}[2]{\iSYM^{\tt nv}[{#1}\tensorI{#2}]} % I-nv functional with extra symbol
+\newcommand{\iNVG}[1]{\iSYM^{\overline{\tt nv}}[\tensorI{#1}]} % I-nv functional (boundary "Gamma" version)
+\newcommand{\iBT}[1]{\iSYM^{\tt bt}[\tensorII{#1}]} % I-bt functional
+
+% Integral functional: "Iₐ" functions
+\newcommand{\iNSa}[1]{\iSYMa^{\tt ns}_a[#1]} % Iₐ-ns functional
+\newcommand{\iNSGa}[1]{\iSYMa^{\overline{\tt ns}}_a[#1]} % Iₐ-ns functional (boundary "Gamma" version)
+\newcommand{\iBVa}[1]{\iSYMa^{\tt bv}_a[\tensorI{#1}]} % Iₐ-bv functional
+\newcommand{\iBVaX}[2]{\iSYMa^{\tt bv}_a[{#1}\tensorI{#2}]} % Iₐ-bv functional with extra symbol
+\newcommand{\iNVa}[1]{\vec{\iSYMa}^{\tt nv}_a[\tensorI{#1}]} % Iₐ-nv functional
+\newcommand{\iNVGa}[1]{\vec{\iSYMa}^{\overline{\tt nv}}_a[\tensorI{#1}]} % Iₐ-nv functional (boundary "Gamma" version)
+\newcommand{\iBTa}[1]{\vec{\iSYMa}^{\tt bt}_a[\tensorII{#1}]} % Iₐ-bt functional
+
+% Integral functional: "Iₘ" functions
+\newcommand{\iNSm}[1]{\iSYMm^{\tt ns}_m[#1]} % Iₘ-ns functional
+\newcommand{\iNSGm}[1]{\iSYMm^{\overline{\tt ns}}_m[#1]} % Iₘ-ns functional (boundary "Gamma" version)
+\newcommand{\iBVm}[1]{\iSYMm^{\tt bv}_m[\tensorI{#1}]} % Iₘ-bv functional
+\newcommand{\iBVmX}[2]{\iSYMm^{\tt bv}_m[{#1}\tensorI{#2}]} % Iₘ-bv functional with extra symbol
+\newcommand{\iNVm}[1]{\tensorI{\iSYMm}^{\tt nv}_m[\tensorI{#1}]} % Iₘ-nv functional
+\newcommand{\iNVmX}[2]{\tensorI{\iSYMm}^{\tt nv}_m[{#1}\tensorI{#2}]} % Iₘ-nv functional with extra symbol
+\newcommand{\iNVGm}[1]{\tensorI{\iSYMm}^{\overline{\tt nv}}_m[\tensorI{#1}]} % Iₘ-nv functional (boundary "Gamma" version)
+\newcommand{\iNVGmX}[2]{\tensorI{\iSYMm}^{\overline{\tt nv}}_m[{#1}\tensorI{#2}]} % Iₘ-nv functional with extra symbol (boundary "Gamma" version)
+\newcommand{\iBTm}[1]{\tensorI{\iSYMm}^{\tt bt}_m[\tensorII{#1}]} % Iₘ-bt functional
+
+% Integral functional: "Kₘ" functions (we only need the element "m" functional)
+\newcommand{\kNSN}[1]{\kSYMm^{\tt nsn}_{mn}[#1]} % Case 01 K-functional
+\newcommand{\kNSNG}[1]{\kSYMm^{\overline{\tt nsn}}_{mn}[#1]} % Case 01 K-functional (boundary "Gamma" version)
+\newcommand{\kBVN}[1]{\kSYMm^{\tt bvn}_{mn}[\tensorI{#1}]} % Case 02 K-functional
+\newcommand{\kBTB}[1]{\kSYMm^{\tt btb}_{mn}[\tensorII{#1}]} % Case 03 K-functional
+\newcommand{\kBTBx}[2]{\kSYMm^{\tt btb}_{mn}[{#1}\tensorII{#2}]} % Case 03 K-functional with extra symbol (e.g., to represent "-σ" quantities)
+\newcommand{\kNSB}[1]{\tensorI{\kSYMm}^{\tt nsb}_{mn}[#1]} % Case 04 K-functional
+\newcommand{\kBTN}[1]{\tensorI{\kSYMm}^{\tt btn}_{mn}[\tensorII{#1}]} % Case 05 K-functional
+\newcommand{\kBTNplain}[1]{\tensorI{\kSYMm}^{\tt btn}_{mn}[#1]} % Case 05 K-functional (no automatic tensorII formatting)
+\newcommand{\kBTNnm}[1]{\tensorI{\kSYMm}^{\tt btn}_{nm}[\tensorII{#1}]} % Case 05 K-functional with swapped "m" and "n" indices
+\newcommand{\kNVN}[1]{\tensorI{\kSYMm}^{\tt nvn}_{mn}[\tensorI{#1}]} % Case 06 K-functional
+\newcommand{\kBSN}[1]{\tensorI{\kSYMm}^{\tt bsn}_{mn}[#1]} % Case 07 K-functional
+\newcommand{\kNTN}[1]{\tensorII{\kSYMm}^{\tt ntn}_{mn}[\tensorII{#1}]} % Case 08 K-functional
+\newcommand{\kNVB}[1]{\tensorII{\kSYMm}^{\tt nvb}_{mn}[\tensorI{#1}]} % Case 09 K-functional
+\newcommand{\kBDB}[1]{\tensorII{\kSYMm}^{\tt bdb}_{mn}[\tensorIV{#1}]} % Case 10 K-functional
+
+% Additional variables
+\newcommand{\ve}{\tensorI{e}} % Orthonormal basis vector
+\newcommand{\vg}{\tensorI{g}} % General (curvilinear) basis vector
+\newcommand{\vx}{\tensorI{x}} % Vector x (position)
+\newcommand{\vX}{\tensorI{X}} % Vector X
+\newcommand{\vu}{\tensorI{u}} % Vector u (displacement)
+\newcommand{\vw}{\tensorI{w}} % Vector w
+\newcommand{\vB}{\tensorI{B}} % Vector B
+\newcommand{\gpc}{\ary{r}} % Gauss (integration) point coordinates
+
+% Material models: essential symbols
+\newcommand{\unitNormal}{\hat{\tensorI{n}}} % Unit normal
+\newcommand{\lamI}{\lambda_\txt{I}} % major eigenvalue
+\newcommand{\lamII}{\lambda_\txt{I\!I}} % intermediate eigenvalue
+\newcommand{\lamIII}{\lambda_\txt{I\!I\!I}} % minor eigenvalue
+\newcommand{\lamHat}{\hat{\lambda}} % Non-repeated eigenvalue
+\newcommand{\tI}{\tensorII{I}} % 2nd order Identity tensor
+\newcommand{\tZ}{\tensorII{0}} % 2nd order Zero tensor
+\newcommand{\ta}{\tensorII{a}} % 2nd order a tensor
+\newcommand{\td}{\tensorII{d}} % 2nd order d tensor
+\newcommand{\ts}{\tensorII{s}} % 2nd order s tensor
+\newcommand{\tA}{\tensorII{A}} % 2nd order A tensor
+\newcommand{\tB}{\tensorII{B}} % 2nd order B tensor
+\newcommand{\tS}{\tensorII{S}} % 2nd order S tensor
+\newcommand{\tT}{\tensorII{T}} % 2nd order A tensor
+\newcommand{\tP}{\tensorII{P}} % 2nd order P tensor
+\newcommand{\ttC}{\tensorIV{C}} % 4th order C tensor
+\newcommand{\ttS}{\tensorIV{S}} % 4th order S tensor
+\newcommand{\ttCe}{\tensorIV{C}_\txt{e}} % 4th order C tensor (elastic stiffness)
+\newcommand{\ttSe}{\tensorIV{S}_\txt{e}} % 4th order S tensor (elastic compliance)
+\newcommand{\ttCep}{\tensorIV{C}_\txt{ep}} % 4th order C tensor (elastoplastic stiffness)
+\newcommand{\ttSep}{\tensorIV{S}_\txt{ep}} % 4th order S tensor (elastoplastic compliance)
+
+% Fourth-order projectors
+\newcommand{\tPsym}{\tensorIV{P}_\txt{sym}} % Symmetric projector
+\newcommand{\tPskw}{\tensorIV{P}_\txt{skw}} % Skew projector
+\newcommand{\tPiso}{\tensorIV{P}_\txt{iso}} % Isotropic projector
+\newcommand{\tPdev}{\tensorIV{P}_\txt{dev}} % Deviatoric projector
+\newcommand{\tPsd}{\tensorIV{P}_\txt{sd}} % Symmetric-deviatoric projector
+
+% Material models: stress and strain invariants
+\newcommand{\sigS}{\sigma_\txt{s}} % Mean stress invariant
+\newcommand{\sigT}{\sigma_\txt{t}} % Deviatoric stress invariant
+\newcommand{\sigSnew}{\sigma_\txt{s|\bm{1}}} % Updated Mean stress invariant
+\newcommand{\sigTnew}{\sigma_\txt{t|\bm{1}}} % Updated Deviatoric stress invariant
+\newcommand{\sigStr}{\sigma_\txt{s|tr}} % Trial mean stress invariant
+\newcommand{\sigTtr}{\sigma_\txt{t|tr}} % Trial deviatoric stress invariant
+\newcommand{\epsS}{\varepsilon_\txt{s}} % Mean strain invariant
+\newcommand{\epsT}{\varepsilon_\txt{t}} % Deviatoric strain invariant
+\newcommand{\epsV}{\varepsilon_\txt{v}} % Volumetric strain invariant
+
+% Material models: stress and strain and their rates ("t" means tensor)
+\newcommand{\tsig}{\tensorII{\sigma}} % Stress tensor
+\newcommand{\tsigE}{\tensorII{\sigma}_\txt{e}} % Effective stress tensor
+\newcommand{\tsigS}{\tensorII{\sigma}_\txt{s}} % Partial stress tensor
+\newcommand{\tsigRT}{\doT{\tensorII{\sigma}}} % Stress tensor rate
+\newcommand{\tsigDS}{\doP{\tensorII{\sigma}}} % Stress tensor dash (prime)
+\newcommand{\tsigTR}{\tensorII{\sigma}_\txt{tr}} % Trial stress
+\newcommand{\tsigNew}{\ssnew{\tensorII{\sigma}}} % Trial stress
+\newcommand{\teps}{\tensorII{\varepsilon}} % Strain tensor
+\newcommand{\tepsNew}{\ssnew{\tensorII{\varepsilon}}} % New strain tensor
+\newcommand{\tepsRT}{\doT{\tensorII{\varepsilon}}} % Strain tensor rate
+\newcommand{\tepsDS}{\doP{\tensorII{\varepsilon}}} % Strain tensor dash (prime)
+\newcommand{\tepsE}{\tensorII{\varepsilon}_\txt{e}} % Elastic strain
+\newcommand{\tepsP}{\tensorII{\varepsilon}_\txt{p}} % Plastic strain
+\newcommand{\tepsErt}{\doT{\tensorII{\varepsilon}}_\txt{e}} % Elastic strain rate
+\newcommand{\tepsPrt}{\doT{\tensorII{\varepsilon}}_\txt{p}} % Plastic strain rate
+\newcommand{\tepsEds}{\doP{\tensorII{\varepsilon}}_\txt{e}} % Elastic strain derivative (prime)
+\newcommand{\tepsPds}{\doP{\tensorII{\varepsilon}}_\txt{p}} % Plastic strain derivative (prime)
+\newcommand{\tepsTR}{\tensorII{\varepsilon}_\txt{tr}} % Trial strain tensor
+\newcommand{\tdevSig}{\tensorII{s}} % Deviatoric stress
+\newcommand{\tdevSigTR}{\tensorII{s}_\txt{tr}} % Trial deviatoric stress
+\newcommand{\tdevSigNew}{\ssnew{\tensorII{s}}} % New deviatoric stress
+\newcommand{\tdevSigU}{\hat{\tensorII{s}}} % Unity deviatoric stress
+\newcommand{\tdevSigUtr}{\hat{\tensorII{s}}_\txt{tr}} % Trial unity deviatoric stress
+\newcommand{\tdevSigUnew}{\ssnew{\hat{\tensorII{s}}}} % New unity deviatoric stress
+\newcommand{\tdevEps}{\tensorII{e}} % Deviatoric strain
+\newcommand{\tdevEpsP}{\tensorII{e}_\txt{p}} % Plastic deviatoric strain
+\newcommand{\tepsINC}{\Delta\teps} % Increment of strain
+
+% Plasticity: essential variables
+\newcommand{\epsAccP}{\bar{\varepsilon}_\txt{p}} % Accumulated plastic strain
+\newcommand{\PlastM}{\Lambda} % Λ: plastic multiplier for the rate formulae
+\newcommand{\plastM}{\lambda} % λ: plastic multiplier for the "dash" (prime) formulae
+\newcommand{\plastMnew}{\ssnew{\lambda}} % λ₁ = λ_alg: new (updated) plastic multiplier for the "dash" (prime) formulae
+\newcommand{\plastMalg}{\lambda_\txt{alg}} % λ_alg = λ₁: algorithmic plastic multiplier
+\newcommand{\MMp}{M_\txt{p}} % auxiliary Mp variable
+\newcommand{\NNp}{N_\txt{p}} % auxiliary Np variable
+\newcommand{\fTR}{f_\txt{tr}} % Trial yield function
+\newcommand{\tchi}{\tensorII{\chi}} % relative stress for kinematic hardening models
+\newcommand{\tchiNew}{\ssnew{\tchi}} % New relative stress for kinematic hardening models
+
+% Plasticity: internal variables. ("z" means internal variable)
+\newcommand{\za}{a} % a: Strain-like internal variable
+\newcommand{\zb}{\ary{b}} % b: Array of stress-like internal variable
+\newcommand{\zc}{\tensorII{c}} % c: Backs tress internal variable
+\newcommand{\ziv}{\ary{z}} % Array holding any internal variable
+\newcommand{\zaRT}{\doT{a}} % da/dt: Rate of strain-like internal variable
+\newcommand{\zbRT}{\doT{b}} % db/dt: Rate of stress-like internal variable
+\newcommand{\zcRT}{\doT{\tensorII{c}}} % dc/dt: Rate of backs tress internal variable
+\newcommand{\zaDS}{\doP{a}} % da/dT: Dash (prime) derivative of strain-like internal variable
+\newcommand{\zbDS}{\doP{b}} % db/dT: Dash (prime) derivative of stress-like internal variable
+\newcommand{\zcDS}{\doP{\tensorII{c}}} % dc/dT: Dash (prime) derivative of backs tress internal variable
+\newcommand{\zaNew}{\ssnew{a}} % new a: new strain-like internal variable
+\newcommand{\zbNew}{\ssnew{b}} % new b: new stress-like internal variable
+\newcommand{\zcNew}{\ssnew{\tensorII{c}}} % new c: new backs tress internal variable
+\newcommand{\zivNew}{\ssnew{\ary{z}}} % new z: new array of internal variables
+\newcommand{\zaTR}{a_\txt{tr}} % trial a: new strain-like internal variable
+\newcommand{\zbTR}{b_\txt{tr}} % trial b: new stress-like internal variable
+\newcommand{\zcTR}{\tensorII{c}_\txt{tr}} % trial c: new backs tress internal variable
+\newcommand{\zivTR}{\ziv_\txt{tr}} % trial array of internal variables
+\newcommand{\zaNL}{\phi} % ϕ: Nonlocal strain-like internal variable
+\newcommand{\zaNLrt}{\doT{\zaNL}} % dã/dt: Rate of the nonlocal strain-like internal variable
+\newcommand{\zaNLds}{\doP{\zaNL}} % dã/dT: Dash (prime) derivative of the nonlocal strain-like internal variable
+\newcommand{\zaNLinc}{\doD{\zaNL}} % Δã: Increment of the nonlocal strain-like internal variable
+\newcommand{\zaNLnew}{\ssnew{\zaNL}} % new ã: updated nonlocal strain-like internal variable
+\newcommand{\zm}{m} % m: Auxiliary internal variable
+\newcommand{\zmNL}{\tilde{m}} % m̃: Nonlocal auxiliary internal variable
+\newcommand{\zna}{\tensorII{n}_\txt{a}} % Auxiliary variable
+\newcommand{\znaNL}{\tilde{n}_\txt{a}} % Auxiliary variable
+
+% Plasticity: gradients and hardening variables
+\newcommand{\fsig}{\tensorII{f}_{\sigma}} % Gradient of yield function: df/dσ
+\newcommand{\gsig}{\tensorII{g}_\sigma} % gradient of the plastic potential function: dg/dσ
+\newcommand{\fsigNew}{\tensorII{f}_{\sigma|\bm{1}}} % Updated gradient of yield function: df/dσ
+\newcommand{\gsigNew}{\tensorII{g}_{\sigma|\bm{1}}} % Updated gradient of the plastic potential function
+\newcommand{\fzb}{\ary{f}_\txt{b}} % Gradient of yield function: df/db
+\newcommand{\fzc}{\tensorII{f}_\txt{c}} % Gradient of yield function: df/dc
+\newcommand{\fzbNew}{f_\txt{b|\bm{1}}} % Gradient of yield function: df/db
+\newcommand{\fzcNew}{\tensorII{f}_\txt{c|\bm{1}}} % Gradient of yield function: df/dc
+\newcommand{\hza}{h_\txt{a}} % Coefficient to define the rate of strain-like (a) internal variable
+\newcommand{\Hzb}{\ary{\hat{H}}} % hardening derivative db/da
+\newcommand{\hzb}{\ary{h}_\txt{b}} % multiplication hb = db/da da/dt = H ha (hardening function)
+\newcommand{\hzc}{\tensorII{h}_\txt{c}} % dc/da (back stress hardening function)
+\newcommand{\hzz}{\ary{h}} % array containing general hardening functions
+\newcommand{\Mnl}{\ary{M}} % M coefficient for the nonlocal formulation
+\newcommand{\mzNL}{\ary{m}} % array containing general hardening functions associated with the nonlocal variable
+\newcommand{\mzNLnew}{\ssnew{\mzNL}} % new array containing general hardening functions associated with the nonlocal variable
+\newcommand{\hzaNew}{\ssnewX{h}{a}} % New Coefficient to define the rate of strain-like (a) internal variable
+\newcommand{\hzbNew}{\ssnewX{\ary{h}}{b}} % New db/da (hardening function)
+\newcommand{\hzcNew}{\ssnewX{\tensorII{h}}{c}} % New dc/da (back stress hardening function)
+\newcommand{\hzbNL}{\tilde{\ary{h}}_\txt{b}} % db/dã (nonlocal hardening function)
+\newcommand{\hzcNL}{\tilde{\tensorII{h}}_\txt{c}} % dc/dã (nonlocal back stress hardening function)
+\newcommand{\hzbNLnew}{\ssnewX{\tilde{\ary{h}}}{b}} % New db/dã (nonlocal hardening function)
+\newcommand{\hzcNLnew}{\ssnewX{\tilde{\tensorII{h}}}{c}} % New dc/dã (nonlocal back stress hardening function)
+\newcommand{\tdep}{\tensorII{d}_\txt{ep}} % 2nd order tensor associated with the rate of nonlocal strain-like rate
+
+% Plasticity: second order derivatives of the hardening functions
+\newcommand{\Hba}{H_{\txt{ba}}}
+\newcommand{\Hbb}{H_{\txt{bb}}}
+\newcommand{\Hca}{\tensorII{H}_{\txt{ca}}}
+\newcommand{\Hcc}{\tensorIV{H}_{\txt{cc}}}
+\newcommand{\HbaNL}{\tilde{H}_{\txt{ba}}}
+\newcommand{\HcaNL}{\tilde{\tensorII{H}}_{\txt{ca}}}
+\newcommand{\Gss}{\tensorIV{G}_{\sigma\sigma}}
+\newcommand{\Gsb}{\tensorII{G}_{\sigma\txt{b}}}
+\newcommand{\Gsc}{\tensorIV{G}_{\sigma\txt{c}}}
+
+% Plasticity: second order derivatives of the hardening functions (updated version)
+\newcommand{\HbaNew}{H_{\txt{ba|\bm{1}}}}
+\newcommand{\HbbNew}{H_{\txt{bb|\bm{1}}}}
+\newcommand{\HcaNew}{\tensorII{H}_{\txt{ca|\bm{1}}}}
+\newcommand{\HccNew}{\tensorIV{H}_{\txt{cc|\bm{1}}}}
+\newcommand{\HbaNLnew}{\tilde{H}_{\txt{ba|\bm{1}}}}
+\newcommand{\HcaNLnew}{\tilde{\tensorII{H}}_{\txt{ca|\bm{1}}}}
+\newcommand{\GssNew}{\tensorIV{G}_{\sigma\sigma|\bm{1}}}
+\newcommand{\GsbNew}{\tensorII{G}_{\sigma\txt{b|\bm{1}}}}
+\newcommand{\GscNew}{\tensorIV{G}_{\sigma\txt{c|\bm{1}}}}
+
+% Plasticity: second derivatives
+\newcommand{\Hsig}{\mat{H_{\sigma}}} % Second derivative of "hσ"
+\newcommand{\Hziv}{\mat{H_{z}}} % Second derivative of "hz"
+\newcommand{\Msig}{\mat{M_{\sigma}}} % TODO
+\newcommand{\Mziv}{\mat{M_{z}}} % TODO
+\newcommand{\HsigNew}{\mat{H_{\sigma|1}}} % TODO
+\newcommand{\HzivNew}{\mat{H_{z|1}}} % TODO
+\newcommand{\MsigNew}{\mat{M_{\sigma|1}}} % TODO
+\newcommand{\MzivNew}{\mat{M_{z|1}}} % TODO
+\newcommand{\MalpNew}{\mat{M_{\tilde{\alpha}|1}}} % TODO
+
+% Plasticity: return mapping
+\newcommand{\mCe}{\mat{C}_\txt{e}} % matrix representation of the stiffness matrix
+\newcommand{\mSe}{\mat{S}_\txt{e}} % matrix representation of the compliance matrix
+\newcommand{\vsigNew}{\ssnew{\vek{\sigma}}} % new vector with stress components
+\newcommand{\vzNew}{\ssnew{\vek{z}}} % new vector with internal variables
+\newcommand{\vrSig}{\vek{r}_\sigma} % residual vector on updated stress
+\newcommand{\vrZiv}{\vek{r}_z} % residual vector on internal variables
+\newcommand{\vrLam}{r_\lambda} % residual on plastic multiplier (not a vector but "v" kept for convenience)
+\newcommand{\vepsTR}{\vek{\eps}_\txt{tr}} % trial strain vector
+\newcommand{\vgSigNew}{\vek{g}_{\sigma|\bm{1}}} % new gradient of plastic potential function
+\newcommand{\vhZivNew}{\ssnew{\vek{h}}} % new hardening functions in vector form
+\newcommand{\vepsINC}{\Delta\vek{\eps}} % vector representation of the strain increment
+\newcommand{\mGsigNew}{\mat{G}_{\sigma|\bm{1}}} % second derivative of g w.r.t sigma @ updated time
+\newcommand{\mGzivNew}{\mat{G}_{z|\bm{1}}} % second derivative of g w.r.t z @ updated time
+\newcommand{\mHsigNew}{\mat{H}_{\sigma|\bm{1}}} % second derivative of h w.r.t sigma @ updated time
+\newcommand{\mHzivNew}{\mat{H}_{z|\bm{1}}} % second derivative of h w.r.t z @ updated time
+\newcommand{\mMzivNew}{\mat{M}_{z|\bm{1}}} % derivative of M w.r.t z @ updated time
+\newcommand{\vfSigNew}{\vek{f}_{\sigma|\bm{1}}} % derivative of f w.r.t sigma @ updated time
+\newcommand{\vfZivNew}{\vek{f}_{z|\bm{1}}} % derivative of f w.r.t z @ updated time

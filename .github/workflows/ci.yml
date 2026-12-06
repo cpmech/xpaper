@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Run Rust tests
+        run: cargo test
+
+      - name: Run Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run Python tool tests
+        run: python3 -m unittest discover -s tools/tests
+
+      - name: Check and test VS Code extension
+        if: ${{ hashFiles('editors/vscode/package.json') != '' }}
+        working-directory: editors/vscode
+        run: |
+          npm ci
+          npm run check
+          npm test
+
+      - name: Check American English
+        run: |
+          bash zscripts/check-american-english.bash \
+            --allow zscripts/american-english-allow.txt \
+            --exclude "*.cls" \
+            --exclude "*.sty" \
+            --exclude "*.STY" \
+            --exclude "*.bst" \
+            --exclude "journalnames.tex" \
+            --exclude "Cargo.lock" \
+            --exclude "package-lock.json" \
+            .
+
+      - name: Check repository hygiene
+        run: bash zscripts/check-no-book-leaks.bash
