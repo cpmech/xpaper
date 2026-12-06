@@ -24,6 +24,32 @@
 - `rsvg-convert` (`librsvg`) for converting SVG figures to PDF
 - `pdftocairo` (`poppler-utils`) for `xpaper pictures`
 
+**Arch Linux (`pacman`):**
+
+```sh
+sudo pacman -S \
+  texlive-basic texlive-bin texlive-binextra \
+  texlive-latex texlive-latexrecommended texlive-latexextra \
+  texlive-fontsrecommended texlive-fontsextra \
+  texlive-mathscience texlive-pictures texlive-plaingeneric \
+  librsvg poppler
+```
+
+Optional: add `texlive-xetex` for `engine = "xelatex"`, add `texlive-bibtexextra biber` for `biblatex`, or install `texlive-meta librsvg poppler` for the full TeX Live collection.
+
+**Ubuntu / Debian (`apt`):**
+
+```sh
+sudo apt update && sudo apt install -y \
+  latexmk \
+  texlive-latex-base texlive-latex-recommended texlive-latex-extra \
+  texlive-fonts-recommended texlive-fonts-extra \
+  texlive-science texlive-pictures \
+  librsvg2-bin poppler-utils
+```
+
+Optional: add `texlive-xetex` for `engine = "xelatex"`, add `texlive-bibtex-extra biber` for `biblatex`, or install `texlive-full librsvg2-bin poppler-utils` for the full TeX Live distribution.
+
 ### Build and install
 
 ```sh
