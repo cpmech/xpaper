@@ -408,10 +408,10 @@
 
 % Plasticity: essential variables
 \newcommand{\epsAccP}{\bar{\varepsilon}_\txt{p}} % Accumulated plastic strain
-\newcommand{\PlastM}{\Lambda} % Λ: plastic multiplier for the rate formulae
-\newcommand{\plastM}{\lambda} % λ: plastic multiplier for the "dash" (prime) formulae
-\newcommand{\plastMnew}{\ssnew{\lambda}} % λ₁ = λ_alg: new (updated) plastic multiplier for the "dash" (prime) formulae
-\newcommand{\plastMalg}{\lambda_\txt{alg}} % λ_alg = λ₁: algorithmic plastic multiplier
+\newcommand{\PlastM}{\hat{\Lambda}} % Λ̂: plastic multiplier for the rate formulae
+\newcommand{\plastM}{\Lambda} % Λ: plastic multiplier for the "dash" (prime) formulae
+\newcommand{\plastMnew}{\ssnew{\Lambda}} % Λ₁ = Λ_alg: new (updated) plastic multiplier for the "dash" (prime) formulae
+\newcommand{\plastMalg}{\Lambda_\txt{alg}} % Λ_alg = Λ₁: algorithmic plastic multiplier
 \newcommand{\MMp}{M_\txt{p}} % auxiliary Mp variable
 \newcommand{\NNp}{N_\txt{p}} % auxiliary Np variable
 \newcommand{\fTR}{f_\txt{tr}} % Trial yield function
@@ -513,7 +513,7 @@
 \newcommand{\vzNew}{\ssnew{\vek{z}}} % new vector with internal variables
 \newcommand{\vrSig}{\vek{r}_\sigma} % residual vector on updated stress
 \newcommand{\vrZiv}{\vek{r}_z} % residual vector on internal variables
-\newcommand{\vrLam}{r_\lambda} % residual on plastic multiplier (not a vector but "v" kept for convenience)
+\newcommand{\vrLam}{r_\Lambda} % residual on plastic multiplier (not a vector but "v" kept for convenience)
 \newcommand{\vepsTR}{\vek{\eps}_\txt{tr}} % trial strain vector
 \newcommand{\vgSigNew}{\vek{g}_{\sigma|\bm{1}}} % new gradient of plastic potential function
 \newcommand{\vhZivNew}{\ssnew{\vek{h}}} % new hardening functions in vector form
