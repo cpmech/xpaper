@@ -212,6 +212,7 @@ pub const METHODS: &[&str] = &[
     "solutions",
     "solve",
     "sqrt",
+    "stress_update",
     "sum",
 ];
 
