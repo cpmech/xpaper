@@ -5,8 +5,8 @@
 % verbatim: listings does not expand macros in `\lstset` values, so the lists
 % arrive as literal comma-separated text.
 %
-% Captions render as "Code N: ..." in the sans-serif face, and with cleveref
-% loaded \cref{lst:...} prints "Code N".
+% Captions render as "Code N: ..." (sans-serif in Elsevier, document roman
+% elsewhere), and with cleveref loaded \cref{lst:...} prints "Code N".
 %
 % Palettes
 % --------
@@ -29,17 +29,18 @@
 \fi
 
 % ---------------------------------------------------------------------------
-% Palette (active): light, neutral, low-saturation
+% Palette (active): light, crisp, GitHub-inspired syntax colors
 % ---------------------------------------------------------------------------
 \definecolor{lightgray}{RGB}{225, 228, 232}    % clean, subtle borders
 \definecolor{rustbg}{RGB}{252, 252, 252}       % near-white canvas
-\definecolor{rustcomment}{RGB}{106, 115, 125}  % cool neutral grey comments
-\definecolor{rustkeyword}{RGB}{0, 0, 0}        % black keywords (fn, let, mut)
+\definecolor{rustcomment}{RGB}{106, 115, 125}  % cool neutral gray comments
+\definecolor{rustkeyword}{RGB}{195, 29, 45}    % crimson keywords (fn, let, mut)
 \definecolor{ruststring}{RGB}{3, 47, 98}       % deep ink navy for strings
 \definecolor{rustvar}{RGB}{36, 41, 47}         % dark charcoal for variables
-\definecolor{rusttype}{RGB}{34, 139, 110}      % green for structs (Tensor2)
+\definecolor{rusttype}{RGB}{34, 139, 110}      % green for structs and enums
 \definecolor{rustfunc}{RGB}{111, 66, 193}      % royal purple for functions
-\definecolor{rustmethod}{RGB}{0, 92, 197}      % blue for methods (new)
+\definecolor{rustmethod}{RGB}{0, 92, 197}      % blue for methods (new, solve)
+\definecolor{rustbuiltin}{RGB}{15, 118, 138}   % deep cyan-teal for builtins
 
 % ---------------------------------------------------------------------------
 % Palette (alternate): keywords in royal blue, GitHub/RustRover light
@@ -53,6 +54,7 @@
 % \definecolor{rusttype}{RGB}{34, 134, 58}
 % \definecolor{rustfunc}{RGB}{111, 66, 193}
 % \definecolor{rustmethod}{RGB}{0, 92, 197}
+% \definecolor{rustbuiltin}{RGB}{15, 118, 138}
 
 % ---------------------------------------------------------------------------
 % Palette (alternate): the older, warmer scheme
@@ -66,16 +68,18 @@
 % \definecolor{rusttype}{RGB}{34, 139, 110}
 % \definecolor{rustfunc}{RGB}{155, 89, 182}
 % \definecolor{rustmethod}{RGB}{85, 26, 139}
+% \definecolor{rustbuiltin}{RGB}{15, 118, 138}
 
 % ---------------------------------------------------------------------------
-% Caption format: centered sans-serif "Code N: caption"
+% Caption format: centered "Code N: caption" (guarded against 6pt \small)
 % ---------------------------------------------------------------------------
 \def\lstlistingname{Code}
 \makeatletter
 \def\lst@makecaption{\def\@captype{lstlisting}\lst@figcap}
 \def\lst@figcap#1#2{%
   \vskip\abovecaptionskip
-  \sffamily\small
+  \@ifclassloaded{cas-sc}{\sffamily}{\normalfont}\small
+  \ifdim\f@size\p@<8.5\p@\fontsize{9}{11.5}\selectfont\fi
   \sbox\@tempboxa{\textbf{#1:}~#2}%
   \ifdim \wd\@tempboxa >\hsize
     \textbf{#1:}~#2\par
@@ -93,8 +97,9 @@
 \lstdefinelanguage{Rust}{
   alsoletter={_},
   keywords={fn, let, mut, pub, use, return, if, else, match, loop, while, for,
-            in, const, struct, impl, enum, trait, mod, crate, self, Self, where,
-            type, dyn, ref, move, async, await, unsafe, extern, super, as},
+            in, const, static, struct, impl, enum, trait, mod, crate, self,
+            Self, where, type, dyn, ref, move, async, await, unsafe, extern,
+            super, as, break, continue, true, false},
   comment=[l]{//},
   morecomment=[s]{/*}{*/},
   morestring=[b]",
@@ -135,7 +140,7 @@
   keywordstyle=[5]{\color{rustvar}\bfseries},
   % Class 6: printing and utility functions
   morekeywords=[6]{@RUST_BUILTINS@},
-  keywordstyle=[6]{\color{cyan}},
+  keywordstyle=[6]{\color{rustbuiltin}},
   commentstyle=\color{rustcomment}\itshape,
   stringstyle=\color{ruststring},
 }
