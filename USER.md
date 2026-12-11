@@ -27,7 +27,7 @@ Global flag: `-C <FILE>` / `--config <FILE>` (defaults to `xpaper.toml`).
 
 - Headings: `# Heading {#sec:label}` (`#` maps to `\section`, `##` to `\subsection`, etc.; auto-labels use `sec:<slug>`).
 - Equations: `$$ ... $$ {#eq:label}` creates a labeled `equation` environment.
-- Cross-references: `@sec:label`, `@eq:label`, `@fig:label`, `@tbl:label` (`\cref`); capitalize prefix (`@Eq:label`) for `\Cref`.
+- Cross-references: `@sec:label`, `@eq:label`, `@fig:label`, `@tbl:label` (`\cref`); capitalize prefix (`@Eq:label`) for `\Cref`, and append a second colon for panel sub-labels (`@Fig:plot:a` -> `\Cref{fig:plot}a` rendering `Figure 1a`).
 - Figures: `![Caption](figures/plot.svg){#fig:plot width=60%}`. `.svg` assets are converted to `.pdf` automatically.
 - Citations: `[@key]`, `[-@key]`, `[see @a, p. 3; @b]`.
 - Code / Table transclusion: fenced blocks with `{include="path/file.tex" lang=tex-table caption="..." label="tbl:id"}`.

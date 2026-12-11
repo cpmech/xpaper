@@ -160,13 +160,16 @@ pub struct Citation {
     pub suppress_author: bool,
 }
 
-/// A cross-reference to a labeled object, e.g. `@fig:plot`.
+/// A cross-reference to a labeled object, e.g. `@fig:plot` or `@Fig:plot:a`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reference {
     /// Text that appears before the key.
     pub prefix: String,
     /// The label being referenced.
     pub key: String,
+    /// Optional panel/sub-label suffix after a second colon, e.g. `a` in
+    /// `[@Fig:plot:a]`, appended immediately after `\ref{...}`.
+    pub sublabel: Option<String>,
     /// Text that appears after the key.
     pub suffix: String,
 }
@@ -216,17 +219,21 @@ fn is_key_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, '_' | ':' | '.' | '-' | '+' | '/' | '*')
 }
 
-/// A bare cross-reference written without brackets, e.g. `@fig:plot`.
+/// A bare cross-reference written without brackets, e.g. `@fig:plot` or `@Fig:plot:a`.
 ///
 /// The dialect distinguishes the two `cleveref` commands by the case of the
 /// first letter: `@eq:x` becomes `\cref{eq:x}` and `@Eq:x` becomes
 /// `\Cref{eq:x}`. The label prefix is always lower-cased, because labels are.
+/// An optional second colon appends a panel or sub-label suffix directly after
+/// the command (`@Fig:plot:a` becomes `\Cref{fig:plot}a`, rendering `Figure 1a`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BareReference {
     /// The label being referenced, with a lower-cased prefix.
     pub label: String,
     /// Does the source capitalize the prefix, as in `@Sec:`?
     pub capitalized: bool,
+    /// Optional sub-label suffix written after a second colon, e.g. `a`.
+    pub sublabel: Option<String>,
 }
 
 impl BareReference {
@@ -237,7 +244,10 @@ impl BareReference {
 
     /// The rendered LaTeX for this reference.
     pub fn render(&self) -> String {
-        format!("{}{{{}}}", self.command(), self.label)
+        match &self.sublabel {
+            Some(sub) => format!("{}{{{}}}{}", self.command(), self.label, latex::escape(sub)),
+            None => format!("{}{{{}}}", self.command(), self.label),
+        }
     }
 }
 
@@ -306,11 +316,24 @@ pub fn find_bare_reference(text: &str) -> Option<(usize, usize, BareReference)> 
             continue;
         }
 
-        let label = format!("{}:{}", prefix.to_ascii_lowercase(), &tail[..key_len]);
+        let key_body = &tail[..key_len];
+        let (base, sublabel) = match key_body.split_once(':') {
+            Some((b, s)) if !b.is_empty() && !s.is_empty() => (b, Some(s.to_string())),
+            _ => (key_body, None),
+        };
+        let label = format!("{}:{base}", prefix.to_ascii_lowercase());
         let capitalized = prefix.starts_with(|c: char| c.is_ascii_uppercase());
         let end = at + 1 + prefix_len + 1 + key_len;
 
-        return Some((at, end, BareReference { label, capitalized }));
+        return Some((
+            at,
+            end,
+            BareReference {
+                label,
+                capitalized,
+                sublabel,
+            },
+        ));
     }
 
     None
@@ -376,9 +399,15 @@ pub fn parse_bracket(inner: &str) -> Option<Vec<BracketItem>> {
                 saw_marker = true;
 
                 if is_label_key(key) && !suppress_author {
+                    let (ns, rest) = key.split_once(':').unwrap();
+                    let (base, sublabel) = match rest.split_once(':') {
+                        Some((b, s)) if !b.is_empty() && !s.is_empty() => (b, Some(s.to_string())),
+                        _ => (rest, None),
+                    };
                     items.push(BracketItem::Reference(Reference {
                         prefix,
-                        key: key.to_string(),
+                        key: format!("{}:{base}", ns.to_ascii_lowercase()),
+                        sublabel,
                         suffix,
                     }));
                 } else {
@@ -472,6 +501,9 @@ pub fn render_bracket(items: &[BracketItem], citations: Citations) -> String {
                 out.push('{');
                 out.push_str(&r.key);
                 out.push('}');
+                if let Some(sub) = &r.sublabel {
+                    out.push_str(&latex::escape(sub));
+                }
                 if !r.suffix.is_empty() {
                     out.push(' ');
                     out.push_str(&latex::escape(&r.suffix));
@@ -1020,6 +1052,18 @@ mod tests {
     }
 
     #[test]
+    fn bracketed_reference_lowercases_its_namespace() {
+        let fig = parse_bracket("see @Fig:flowchart-adaptive-driver").unwrap();
+        assert_eq!(
+            render_bracket(&fig, Citations::Plain),
+            "see \\ref{fig:flowchart-adaptive-driver}"
+        );
+
+        let eq = parse_bracket("@Eq:energy").unwrap();
+        assert_eq!(render_bracket(&eq, Citations::Plain), "\\eqref{eq:energy}");
+    }
+
+    #[test]
     fn parses_citation_with_prefix() {
         let items = parse_bracket("see @smith2001").unwrap();
         assert_eq!(
@@ -1130,6 +1174,39 @@ mod tests {
         let (_, end, r) = find_bare_reference("in @eq:x.").unwrap();
         assert_eq!(r.label, "eq:x");
         assert_eq!(&"in @eq:x."[..end], "in @eq:x");
+    }
+
+    #[test]
+    fn reference_supports_a_panel_sublabel_after_a_second_colon() {
+        let (start, end, r) =
+            find_bare_reference("see @Fig:solution-path-continuation:a.").unwrap();
+        assert_eq!(
+            &"see @Fig:solution-path-continuation:a."[start..end],
+            "@Fig:solution-path-continuation:a"
+        );
+        assert_eq!(r.label, "fig:solution-path-continuation");
+        assert_eq!(r.sublabel.as_deref(), Some("a"));
+        assert_eq!(r.render(), "\\Cref{fig:solution-path-continuation}a");
+
+        let (_, _, lower) = find_bare_reference("(@fig:plot:b)").unwrap();
+        assert_eq!(lower.render(), "\\cref{fig:plot}b");
+
+        let (_, _, range) = find_bare_reference("@Fig:plot:a-c").unwrap();
+        assert_eq!(range.render(), "\\Cref{fig:plot}a-c");
+
+        // A trailing sentence colon is still punctuation, not an empty sublabel.
+        let (_, end, trailing) = find_bare_reference("see @eq:x:").unwrap();
+        assert_eq!(&"see @eq:x:"[..end], "see @eq:x");
+        assert_eq!(trailing.label, "eq:x");
+        assert_eq!(trailing.sublabel, None);
+        assert_eq!(trailing.render(), "\\cref{eq:x}");
+
+        // Bracketed form appends the sublabel right after `\ref{...}`.
+        let bracketed = parse_bracket("see @Fig:solution-path-continuation:a").unwrap();
+        assert_eq!(
+            render_bracket(&bracketed, Citations::Plain),
+            "see \\ref{fig:solution-path-continuation}a"
+        );
     }
 
     #[test]

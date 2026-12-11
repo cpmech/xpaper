@@ -1,8 +1,5 @@
 target/
 build/
-editors/vscode/node_modules/
-editors/vscode/dist/
-editors/vscode/*.vsix
 **/__pycache__/
 *.pyc
 .DS_Store

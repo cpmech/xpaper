@@ -194,6 +194,16 @@ fn metadata(
         &mut values,
     );
 
+    let year = config
+        .paper
+        .year
+        .or(config.project.year)
+        .unwrap_or_else(crate::config::default_year);
+    if !(1900..=9999).contains(&year) {
+        bail!("invalid year {year}; expected a four-digit year in 1900..=9999");
+    }
+    values.insert("year".to_string(), year.to_string());
+
     let mdpi_journal = config
         .paper
         .mdpi_journal
@@ -1465,5 +1475,38 @@ author-contributions = "Single author."
         let no_author: Config = toml::from_str("[project]\ntitle = [\"T\"]\n").unwrap();
         let error = metadata(dir.path(), &no_author, "elsevier", &profile).unwrap_err();
         assert!(format!("{error}").contains("author"), "{error}");
+    }
+
+    #[test]
+    fn year_defaults_to_next_year_and_can_be_overridden_in_paper_or_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let wiley = publishers::profile("wiley").unwrap();
+
+        let default_cfg = paper_config("wiley", "Continuation Paper", "");
+        let default_vals = metadata(dir.path(), &default_cfg, "wiley", &wiley).unwrap();
+        assert_eq!(
+            default_vals["year"],
+            crate::config::default_year().to_string()
+        );
+
+        let paper_override: Config = toml::from_str(&format!(
+            "[project]\ntitle = [\"T\"]\n{ONE_AUTHOR}\n[paper]\njournal = \"wiley\"\nyear = 2028\n"
+        ))
+        .unwrap();
+        let vals = metadata(dir.path(), &paper_override, "wiley", &wiley).unwrap();
+        assert_eq!(vals["year"], "2028");
+
+        let project_override: Config = toml::from_str(&format!(
+            "[project]\ntitle = [\"T\"]\nyear = 2029\n{ONE_AUTHOR}\n[paper]\njournal = \"wiley\"\n"
+        ))
+        .unwrap();
+        let vals_proj = metadata(dir.path(), &project_override, "wiley", &wiley).unwrap();
+        assert_eq!(vals_proj["year"], "2029");
+
+        let bad_year: Config = toml::from_str(&format!(
+            "[project]\ntitle = [\"T\"]\n{ONE_AUTHOR}\n[paper]\njournal = \"wiley\"\nyear = 27\n"
+        ))
+        .unwrap();
+        assert!(metadata(dir.path(), &bad_year, "wiley", &wiley).is_err());
     }
 }

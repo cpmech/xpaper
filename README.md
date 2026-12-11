@@ -117,6 +117,7 @@ appendix-from = 6    # numbered sections >= 6 enter the appendix environment
 
 Additional `[paper]` options:
 
+- `year = 2027` (publication/copyright year; defaults to current year + 1)
 - `mdpi-journal = "applsci"` and `mdpi-status = "submit"` (`"submit"` or `"accept"`)
 - `springer-style = "sn-mathphys-num"` and `springer-options = ["referee"]`
 - `funding`, `data-availability`, `code-availability`, `author-contributions`, `ethics-approval`, `conflicts-of-interest`

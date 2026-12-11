@@ -9,7 +9,6 @@ cargo fmt --check
 cargo test
 cargo clippy --all-targets -- -D warnings
 python3 -m unittest discover -s tools/tests
-cd editors/vscode && npm run check && npm test && cd ../..
 bash zscripts/check-american-english.bash --allow zscripts/american-english-allow.txt \
   --exclude "*.cls" --exclude "*.sty" --exclude "*.STY" --exclude "*.bst" \
   --exclude "journalnames.tex" --exclude "Cargo.lock" --exclude "package-lock.json" .
@@ -32,4 +31,3 @@ Notes:
 - `src/init.rs`: `xpaper init` scaffolding (reading optional `$XDG_CONFIG_HOME/xpaper/author.toml`).
 - `src/preprocess/` & `src/markdown/`: Pure-Rust preprocessing (`include=`, `lang=` wrappers, `.svg` -> `.pdf`) and Markdown-to-LaTeX renderer.
 - `src/builder.rs`, `src/figures.rs`, `src/equations.rs`, `src/pictures.rs`, `src/watch.rs`: Format caching (`pdflatex -ini`), `latexmk` invocation, SVG conversion/cropping, and file watching.
-- `editors/vscode/`: TypeScript/VS Code extension (`xpaper`) providing completions, reference diagnostics, and preview gallery.

@@ -82,6 +82,8 @@ pub struct Project {
     pub abstract_text: Option<String>,
     /// Keywords for the manuscript.
     pub keywords: Vec<String>,
+    /// Optional publication / copyright year (may also be set under `[paper]`; defaults to current year + 1).
+    pub year: Option<u32>,
 }
 
 /// Deserialize a title from either a single string or a list of strings.
@@ -247,6 +249,8 @@ pub struct Sources {
 pub struct Paper {
     /// Which journal to build when the command line does not name one.
     pub journal: Option<String>,
+    /// Publication / copyright year for templates that print one (defaults to current year + 1).
+    pub year: Option<u32>,
     /// The number a paper's appendices start at.
     pub appendix_from: Option<usize>,
     /// MDPI journal short code (default `"applsci"`).
@@ -390,5 +394,45 @@ impl Config {
     /// What this project owns, by the layout every paper is assumed to have.
     pub fn sources(&self) -> Sources {
         crate::layout::assumed()
+    }
+}
+
+/// Default publication year when neither `[paper] year` nor `[project] year` is set:
+/// one year ahead of the current UTC calendar year (`current_year + 1`).
+pub fn default_year() -> u32 {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    civil_year_from_unix_seconds(secs).saturating_add(1)
+}
+
+/// Convert Unix timestamp seconds since `1970-01-01T00:00:00Z` to the proleptic Gregorian year
+/// (Howard Hinnant's `civil_from_days` algorithm).
+fn civil_year_from_unix_seconds(secs: u64) -> u32 {
+    let z = (secs / 86_400) as i64 + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64; // [0, 146096]
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365; // [0, 399]
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); // [0, 365]
+    let mp = (5 * doy + 2) / 153; // [0, 11]
+    let year = y + i64::from(mp >= 10);
+    u32::try_from(year).unwrap_or(2026)
+}
+
+#[cfg(test)]
+mod year_tests {
+    use super::*;
+
+    #[test]
+    fn civil_year_matches_known_timestamps_and_boundaries() {
+        assert_eq!(civil_year_from_unix_seconds(0), 1970);
+        // 2026-01-01T00:00:00Z = 1767225600
+        assert_eq!(civil_year_from_unix_seconds(1_767_225_600), 2026);
+        // 2026-12-31T23:59:59Z = 1798761599
+        assert_eq!(civil_year_from_unix_seconds(1_798_761_599), 2026);
+        // 2027-01-01T00:00:00Z = 1798761600
+        assert_eq!(civil_year_from_unix_seconds(1_798_761_600), 2027);
     }
 }
