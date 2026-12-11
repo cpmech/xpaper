@@ -9,6 +9,7 @@
   - `elsevier` (`cas-sc.cls`)
   - `mdpi` (`Definitions/mdpi.cls`, supporting `submit` and `accept` modes)
   - `springer` (`sn-jnl.cls`, single-file submission mode with flat figures and inlined macros)
+  - `springer-final` (`springer-final.cls`, two-column final journal layout matching *Computational Mechanics*)
   - `wiley` (`USG.cls`)
 - **Explicit multi-author metadata:** renders `[[authors]]` and `[[affiliations]]` cleanly in each publisher's native format directly from `xpaper.toml`.
 - **Self-contained bibliography support:** reads `<project>/references.bib` first, falls back to `$XDG_DATA_HOME/xpaper/references.bib`, and extracts cited keys into a standalone `references.bib` with `xpaper bib-extract`.
@@ -80,7 +81,7 @@ xpaper build
 Optional user defaults:
 
 - `~/.config/xpaper/author.toml` (or `$XDG_CONFIG_HOME/xpaper/author.toml`): default `[[authors]]` and `[[affiliations]]` blocks copied by `xpaper init`.
-- `~/.local/share/xpaper/references.bib` (or `$XDG_DATA_HOME/xpaper/references.bib`): shared BibTeX library consulted when a project lacks a local `references.bib` and read by `xpaper bib-extract`.
+- `~/.local/share/xpaper/references.bib` (or `$XDG_DATA_HOME/xpaper/references.bib`): default BibTeX library staged by `xpaper build` and read by `xpaper bib-extract`. Pass `--local-bib` to use `<root>/references.bib` instead.
 
 ## Configuration (`xpaper.toml`)
 
@@ -111,7 +112,7 @@ country = "United Kingdom"
 engine = "pdflatex" # or "xelatex"
 
 [paper]
-journal = "elsevier" # elsevier | mdpi | springer | wiley
+journal = "elsevier" # elsevier | mdpi | springer | springer-final | wiley
 appendix-from = 6    # numbered sections >= 6 enter the appendix environment
 ```
 
@@ -119,7 +120,7 @@ Additional `[paper]` options:
 
 - `year = 2027` (publication/copyright year; defaults to current year + 1)
 - `mdpi-journal = "applsci"` and `mdpi-status = "submit"` (`"submit"` or `"accept"`)
-- `springer-style = "sn-mathphys-num"` and `springer-options = ["referee"]`
+- `springer-style = "sn-mathphys-num"`, `springer-options = ["referee"]`, and `springer-journal = "Computational Mechanics"`
 - `funding`, `data-availability`, `code-availability`, `author-contributions`, `ethics-approval`, `conflicts-of-interest`
 
 ## Project Layout
@@ -131,7 +132,7 @@ my-paper/
   02-methodology.md
   06-appendix.md        # sections >= appendix-from become appendices
   macros.tex            # optional LaTeX macro definitions
-  references.bib        # optional local BibTeX database
+  references.bib        # optional local BibTeX database (used only when `--local-bib` is passed)
   figures/              # SVG, PDF, PNG, JPEG images
   build/                # generated .tex, staged assets, logs, and intermediate files
   paper.pdf             # final compiled paper

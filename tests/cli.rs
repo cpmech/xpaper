@@ -228,3 +228,82 @@ fn a_section_preview_lands_beside_xpaper_toml_and_not_overwriting_paper_pdf() {
     let logged = std::fs::read_to_string(&args_log).unwrap();
     assert!(logged.contains("-bibtex"), "{logged}");
 }
+
+#[test]
+fn local_references_bib_is_ignored_unless_local_bib_flag_is_passed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("paper");
+    let xdg_data = tmp.path().join("xdg-data");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::create_dir_all(xdg_data.join("xpaper")).unwrap();
+
+    std::fs::write(
+        root.join("xpaper.toml"),
+        "[project]\ntitle = [\"Bib Flag\"]\n[[authors]]\nname = \"Ada Lovelace\"\n[paper]\njournal = \"elsevier\"\n",
+    )
+    .unwrap();
+    std::fs::write(root.join("01-intro.md"), "# Intro\nSee [@key2026].\n").unwrap();
+    std::fs::write(
+        root.join("references.bib"),
+        "@article{key2026,\n  title = {From Local File},\n}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        xdg_data.join("xpaper/references.bib"),
+        "@article{key2026,\n  title = {From Shared Library},\n}\n",
+    )
+    .unwrap();
+
+    // Without `--local-bib`, `<root>/references.bib` is ignored and shared is staged.
+    let default_out = xpaper()
+        .current_dir(&root)
+        .env("XDG_DATA_HOME", &xdg_data)
+        .args(["build", "--tex-only"])
+        .output()
+        .unwrap();
+    assert!(
+        default_out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&default_out.stderr)
+    );
+    let staged_default = std::fs::read_to_string(root.join("build/references.bib")).unwrap();
+    assert!(
+        staged_default.contains("From Shared Library"),
+        "{staged_default}"
+    );
+    assert!(
+        !staged_default.contains("From Local File"),
+        "{staged_default}"
+    );
+
+    // With `--local-bib`, `<root>/references.bib` is staged.
+    let local_out = xpaper()
+        .current_dir(&root)
+        .env("XDG_DATA_HOME", &xdg_data)
+        .args(["build", "--tex-only", "--local-bib"])
+        .output()
+        .unwrap();
+    assert!(
+        local_out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&local_out.stderr)
+    );
+    let staged_local = std::fs::read_to_string(root.join("build/references.bib")).unwrap();
+    assert!(staged_local.contains("From Local File"), "{staged_local}");
+    assert!(
+        !staged_local.contains("From Shared Library"),
+        "{staged_local}"
+    );
+
+    // Passing `--local-bib` when `<root>/references.bib` is missing fails cleanly.
+    std::fs::remove_file(root.join("references.bib")).unwrap();
+    let missing_out = xpaper()
+        .current_dir(&root)
+        .env("XDG_DATA_HOME", &xdg_data)
+        .args(["build", "--tex-only", "--local-bib"])
+        .output()
+        .unwrap();
+    assert!(!missing_out.status.success());
+    let stderr = String::from_utf8_lossy(&missing_out.stderr);
+    assert!(stderr.contains("--local-bib"), "{stderr}");
+}

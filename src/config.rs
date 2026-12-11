@@ -259,6 +259,8 @@ pub struct Paper {
     pub mdpi_status: Option<String>,
     /// Springer Nature reference style option (default `"sn-mathphys-num"`).
     pub springer_style: Option<String>,
+    /// Journal header title for `springer-final` (default `"Computational Mechanics"`).
+    pub springer_journal: Option<String>,
     /// Optional extra `sn-jnl.cls` class options (e.g. `"referee"`, `"iicol"`).
     #[serde(default, deserialize_with = "deserialize_string_or_vec")]
     pub springer_options: Vec<String>,

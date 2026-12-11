@@ -125,7 +125,20 @@ fn latex_prereqs_present(journal: &str) -> bool {
     if !(has_texlive_tool("latexmk", "-v") && has_texlive_tool("pdflatex", "--version")) {
         return false;
     }
+    if journal == "mdpi" && !has_texlive_tool("kpsewhich", "soul.sty") {
+        return false;
+    }
     if journal == "springer" && !has_texlive_tool("kpsewhich", "manyfoot.sty") {
+        return false;
+    }
+    if journal == "wiley" && !has_texlive_tool("kpsewhich", "ulem.sty") {
+        return false;
+    }
+    if journal == "springer-final"
+        && !(has_texlive_tool("kpsewhich", "txfonts.sty")
+            && has_texlive_tool("kpsewhich", "PTSans.sty")
+            && has_texlive_tool("kpsewhich", "orcidlink.sty"))
+    {
         return false;
     }
     true
@@ -137,7 +150,7 @@ fn all_publishers_assemble_single_and_three_author_front_matter() {
         ("one-author", ONE_AUTHOR_TOML, false),
         ("three-authors", THREE_AUTHORS_TOML, true),
     ] {
-        for journal in ["elsevier", "mdpi", "springer", "wiley"] {
+        for journal in ["elsevier", "mdpi", "springer", "springer-final", "wiley"] {
             let dir = tempfile::tempdir().unwrap();
             let root = dir.path();
             write_manuscript(root, journal, authors_toml);
@@ -209,6 +222,19 @@ fn all_publishers_assemble_single_and_three_author_front_matter() {
                         assert!(tex.contains(r"\affil[2]{"));
                     }
                 }
+                "springer-final" => {
+                    assert!(
+                        tex.contains(
+                            r"Ada M. Lovelace\textsuperscript{1}\,\orcidlink{0000-0001-2345-6789}"
+                        ),
+                        "{tex}"
+                    );
+                    assert!(tex.contains(r"\springerEnvelope"));
+                    if multi {
+                        assert!(tex.contains(r"Grace B. Hopper\textsuperscript{1,2}"));
+                        assert!(tex.contains(r"Emmy Noether\textsuperscript{2}"));
+                    }
+                }
                 "wiley" => {
                     assert!(tex.contains(r"\author[1]{Ada M. Lovelace}"));
                     assert!(tex.contains(r"\address[1]{"));
@@ -234,7 +260,7 @@ fn all_publishers_compile_single_and_three_author_manuscripts_when_texlive_avail
         ("one-author", ONE_AUTHOR_TOML),
         ("three-authors", THREE_AUTHORS_TOML),
     ] {
-        for journal in ["elsevier", "mdpi", "springer", "wiley"] {
+        for journal in ["elsevier", "mdpi", "springer", "springer-final", "wiley"] {
             if !latex_prereqs_present(journal) {
                 continue;
             }
@@ -244,7 +270,7 @@ fn all_publishers_compile_single_and_three_author_manuscripts_when_texlive_avail
 
             let output = Command::new(env!("CARGO_BIN_EXE_xpaper"))
                 .current_dir(root)
-                .args(["build", "--clean"])
+                .args(["build", "--clean", "--local-bib"])
                 .output()
                 .expect("failed to execute xpaper binary");
             let combined = format!(

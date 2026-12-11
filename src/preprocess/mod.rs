@@ -72,7 +72,15 @@ fn transform(info: &str, _content: &str, base: &Path) -> Result<Option<String>> 
     };
 
     let body = include.read(base)?;
-    let lang = attrs.get("lang").map(String::as_str).unwrap_or("");
+    let raw_lang = attrs.get("lang").map(String::as_str).unwrap_or("");
+    let is_wide = attrs
+        .get("wide")
+        .is_some_and(|w| matches!(w.trim(), "true" | "1" | "yes"));
+    let lang = if raw_lang == "tex-table" && is_wide {
+        "tex-table-wide"
+    } else {
+        raw_lang
+    };
 
     match wrappers::wrap(lang, &caption, &label, &body) {
         Some(latex) => Ok(Some(latex)),

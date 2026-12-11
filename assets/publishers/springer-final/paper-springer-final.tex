@@ -1,0 +1,87 @@
+\RequirePackage{float}
+\documentclass{springer-final}
+% natbib: springer-final.cls loads natbib internally.
+\bibliographystyle{${springer-style}}
+\springerjournal{${springer-journal}}
+\springeryear{${year}}
+
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{listings}
+\usepackage{orcidlink}
+
+\definecolor{springerblue}{RGB}{0,0,255}
+\definecolor{springerbanner}{RGB}{179,179,179}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=springerblue,
+  citecolor=springerblue,
+  urlcolor=springerblue
+}
+\urlstyle{rm}
+
+\newcommand{\springerEnvelope}{%
+  \tikz[baseline=-0.15ex, line width=0.45pt]{%
+    \draw (0,0) rectangle (1.55ex,1.05ex);
+    \draw (0,1.05ex) -- (0.775ex,0.42ex) -- (1.55ex,1.05ex);
+  }%
+}
+
+${listings-rust}
+
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{%
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox\pandoc@box%
+  \fi%
+}
+${commands}
+\makeatother${macros}
+
+\usepackage[nameinlink,capitalise]{cleveref}
+\crefname{section}{Sect.}{Sects.}
+\Crefname{section}{Section}{Sections}
+\crefname{figure}{Fig.}{Figs.}
+\Crefname{figure}{Figure}{Figures}
+\crefname{table}{Table}{Tables}
+\Crefname{table}{Table}{Tables}
+\crefname{equation}{Eq.}{Eqs.}
+\Crefname{equation}{Equation}{Equations}
+\crefname{appendix}{Appendix}{Appendices}
+\Crefname{appendix}{Appendix}{Appendices}
+\crefname{listing}{Code}{Code}
+\Crefname{listing}{Code}{Code}
+
+\raggedbottom
+${linenumbers}${tightlist}\begin{document}
+\thispagestyle{springerfirst}
+\twocolumn[{%
+  \begin{@twocolumnfalse}
+  \vspace*{-6.5mm}%
+  {\sffamily\fontsize{8.5}{11}\selectfont ${springer-journal}\par}%
+  \vspace{2.5pt}%
+  \noindent\rule{\textwidth}{0.75pt}\par\nointerlineskip%
+  \noindent\colorbox{springerbanner}{%
+    \parbox[c][5.8mm][c]{82.4mm}{\hspace{1.8mm}\sffamily\bfseries\fontsize{8.5}{10}\selectfont O\kern0.11em R\kern0.11em I\kern0.11em G\kern0.11em I\kern0.11em N\kern0.11em A\kern0.11em L\hspace{0.45em}P\kern0.11em A\kern0.11em P\kern0.11em E\kern0.11em R}%
+  }\par%
+  \vspace{5.5mm}%
+  {\sffamily\bfseries\fontsize{17}{20.5}\selectfont\raggedright ${title}\par}%
+  \vspace{4mm}%
+  {\sffamily\bfseries\fontsize{10.5}{13.5}\selectfont\raggedright ${authors-block}\par}%
+  \vspace{3.5mm}%
+  {\sffamily\fontsize{8}{10}\selectfont \textcopyright\ The Author(s), under exclusive license to Springer-Verlag GmbH Germany, part of Springer Nature ${year}\par}%
+  \vspace{5mm}%
+  {\noindent\sffamily\bfseries\fontsize{10}{12.5}\selectfont Abstract\par}%
+  \vspace{1.5pt}%
+  {\noindent\normalfont\fontsize{10}{12.5}\selectfont ${abstract}\par}%
+  \vspace{3.5mm}%
+  {\noindent\normalfont\fontsize{9.5}{12}\selectfont{\sffamily\bfseries Keywords}\hspace{0.7em}${keywords-middot}\par}%
+  \vspace{7.5mm}%
+  \end{@twocolumnfalse}
+}]
+${firstpage-affiliations}

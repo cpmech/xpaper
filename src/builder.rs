@@ -30,6 +30,8 @@ pub struct BuildOptions {
     pub draft: bool,
     /// Tighten the spacing of lists.
     pub tightlist: bool,
+    /// Use `<root>/references.bib` instead of the shared user bibliography.
+    pub local_bib: bool,
     /// Stop the engine after one pass, for a section preview that can wait a
     /// save for cross-references moved by the last edit.
     pub fast: bool,
@@ -291,14 +293,14 @@ pub fn copy_file(root: &Path, file: &Path, build_dir: &Path) -> Result<()> {
 
 /// Copy bundled assets, stage `references.bib`, and copy present optional files
 /// into `build_dir`.
-pub fn copy_assets(root: &Path, config: &Config, build_dir: &Path) -> Result<()> {
+pub fn copy_assets(root: &Path, config: &Config, build_dir: &Path, local_bib: bool) -> Result<()> {
     for (name, contents) in crate::assets::bundled() {
         let dest = build_dir.join(name);
         std::fs::write(&dest, contents)
             .with_context(|| format!("cannot write {}", dest.display()))?;
     }
 
-    bib::stage_references(root, build_dir)?;
+    bib::stage_references(root, build_dir, local_bib)?;
 
     let sources = config.sources();
     for file in &sources.if_present {
@@ -853,17 +855,23 @@ mod tests {
         )
         .unwrap();
 
-        copy_assets(root, &minimal_paper(), &build).unwrap();
+        // Without `--local-bib`, `<root>/references.bib` is NOT autodetected.
+        copy_assets(root, &minimal_paper(), &build, false).unwrap();
+        let default_staged = std::fs::read_to_string(build.join("references.bib")).unwrap();
+        assert!(
+            !default_staged.contains("@article{mine, title={M}}"),
+            "local references.bib must be ignored unless local_bib=true: {default_staged}"
+        );
+
+        // With `--local-bib` (`local_bib = true`), `<root>/references.bib` is staged verbatim.
+        copy_assets(root, &minimal_paper(), &build, true).unwrap();
 
         assert_eq!(
             std::fs::read_to_string(build.join("commands.tex")).unwrap(),
             crate::assets::COMMANDS_TEX
         );
         let staged_bib = std::fs::read_to_string(build.join("references.bib")).unwrap();
-        assert!(
-            staged_bib.starts_with("@article{mine, title={M}}\n"),
-            "{staged_bib}"
-        );
+        assert_eq!(staged_bib, "@article{mine, title={M}}\n");
         assert_eq!(
             std::fs::read_to_string(build.join("macros.tex")).unwrap(),
             "\\newcommand{\\myvec}[1]{\\bm{#1}}\n"
@@ -874,6 +882,10 @@ mod tests {
         let macros = project_macros(&minimal_paper(), root);
         assert!(macros.contains("afterList"), "{macros:?}");
         assert!(macros.contains("myvec"), "{macros:?}");
+
+        // Removing `<root>/references.bib` makes `local_bib = true` fail explicitly.
+        std::fs::remove_file(root.join("references.bib")).unwrap();
+        assert!(copy_assets(root, &minimal_paper(), &build, true).is_err());
     }
 
     #[test]

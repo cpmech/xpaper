@@ -521,15 +521,21 @@ fn collect_document(root: &Path, config: &Config, build_dir: &Path) -> Result<Ve
 /// output. The image is the last brace group of the line that names it: the
 /// options before it carry braces of their own (an `alt=` text may).
 pub fn collect(tex: &str) -> Vec<(String, String)> {
-    const OPEN: &str = "\\begin{figure}";
-    const CLOSE: &str = "\\end{figure}";
+    const PAIRS: [(&str, &str); 2] = [
+        ("\\begin{figure}", "\\end{figure}"),
+        ("\\begin{figure*}", "\\end{figure*}"),
+    ];
 
     let mut figures = Vec::new();
     let mut rest = tex;
 
-    while let Some(start) = rest.find(OPEN) {
-        let after = &rest[start + OPEN.len()..];
-        let Some(end) = after.find(CLOSE) else {
+    while let Some((start, open, close)) = PAIRS
+        .iter()
+        .filter_map(|&(open, close)| rest.find(open).map(|at| (at, open, close)))
+        .min_by_key(|&(at, _, _)| at)
+    {
+        let after = &rest[start + open.len()..];
+        let Some(end) = after.find(close) else {
             break;
         };
         let block = &after[..end];
@@ -544,7 +550,7 @@ pub fn collect(tex: &str) -> Vec<(String, String)> {
             figures.push((label, image));
         }
 
-        rest = &after[end + CLOSE.len()..];
+        rest = &after[end + close.len()..];
     }
 
     figures

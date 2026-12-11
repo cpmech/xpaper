@@ -1,1 +1,3 @@
+# TeX package option/macro names that cannot be changed (cleveref, hyperref)
 capitalise
+normalise

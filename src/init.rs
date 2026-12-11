@@ -151,6 +151,10 @@ fn render_xpaper_toml(journal: &str, authors: &[Author], affiliations: &[Affilia
         "springer" => {
             out.push_str("springer-style = \"sn-mathphys-num\"\n");
         }
+        "springer-final" => {
+            out.push_str("springer-journal = \"Computational Mechanics\"\n");
+            out.push_str("springer-style = \"sn-mathphys-num\"\n");
+        }
         _ => {}
     }
 
@@ -197,7 +201,7 @@ pub fn run_with_author_config(
     if !bib.exists() {
         std::fs::write(
             &bib,
-            "% Local bibliography entries for this paper (or run `xpaper bib-extract`).\n",
+            "% Local bibliography entries (pass `--local-bib` to use this file, or run `xpaper bib-extract`).\n",
         )
         .with_context(|| format!("cannot write {}", bib.display()))?;
     }

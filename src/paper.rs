@@ -25,7 +25,7 @@ pub fn build(
     let (name, profile) = config.journal(options.journal.as_deref())?;
     println!("  journal: {name}");
 
-    builder::copy_assets(root, config, build_dir)?;
+    builder::copy_assets(root, config, build_dir, options.local_bib)?;
     copy_journal_assets(build_dir, &profile)?;
 
     let mut values = metadata(root, config, &name, &profile)?;
@@ -180,6 +180,10 @@ fn metadata(
         "keywords-semicolon".to_string(),
         project.keywords.join("; "),
     );
+    values.insert(
+        "keywords-middot".to_string(),
+        project.keywords.join(r" \textperiodcentered\ "),
+    );
 
     values.insert(
         "macros".to_string(),
@@ -233,6 +237,20 @@ fn metadata(
         bail!("invalid [paper] springer-style: value cannot be empty");
     }
     values.insert("springer-style".to_string(), springer_style.to_string());
+    let springer_journal = config
+        .paper
+        .springer_journal
+        .as_deref()
+        .unwrap_or("Computational Mechanics")
+        .trim();
+    values.insert(
+        "springer-journal".to_string(),
+        if springer_journal.is_empty() {
+            "Computational Mechanics".to_string()
+        } else {
+            springer_journal.to_string()
+        },
+    );
     values.insert(
         "springer-class-options".to_string(),
         format_springer_class_options(&config.paper.springer_options, false),
@@ -362,10 +380,18 @@ fn populate_author_variables(
         "elsevier" => render_elsevier_authors(authors, affiliations),
         "mdpi" => render_mdpi_authors(authors, affiliations),
         "springer" => render_springer_authors(authors, affiliations),
+        "springer-final" => render_springer_final_authors(authors),
         "wiley" => render_wiley_authors(authors, affiliations, title_caps),
         _ => String::new(),
     };
     values.insert("authors-block".to_string(), block);
+
+    let firstpage_affs = if journal == "springer-final" {
+        render_springer_final_affiliations(authors, affiliations)
+    } else {
+        String::new()
+    };
+    values.insert("firstpage-affiliations".to_string(), firstpage_affs);
 }
 
 fn format_aff_ids(ids: &[usize]) -> String {
@@ -649,6 +675,80 @@ fn render_springer_authors(authors: &[Author], affiliations: &[Affiliation]) -> 
         blocks.push(aff_lines.join("\n"));
     }
     blocks.join("\n\n")
+}
+
+fn render_springer_final_authors(authors: &[Author]) -> String {
+    let mut parts = Vec::new();
+    for author in authors {
+        let mut entry = author.name.clone();
+        if !author.affiliations.is_empty() {
+            entry.push_str(&format!(
+                "\\textsuperscript{{{}}}",
+                format_aff_ids(&author.affiliations)
+            ));
+        }
+        if let Some(orcid) = author
+            .orcid
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            entry.push_str(&format!("\\,\\orcidlink{{{orcid}}}"));
+        }
+        parts.push(entry);
+    }
+    parts.join(r" \textperiodcentered\ ")
+}
+
+fn render_springer_final_affiliations(authors: &[Author], affiliations: &[Affiliation]) -> String {
+    let mut blocks = Vec::new();
+
+    let corr_authors: Vec<&Author> = {
+        let marked: Vec<&Author> = authors.iter().filter(|a| a.corresponding).collect();
+        if marked.is_empty() {
+            authors.iter().take(1).collect()
+        } else {
+            marked
+        }
+    };
+
+    for (idx, author) in corr_authors.iter().enumerate() {
+        let prefix = if idx == 0 {
+            r"\makebox[1.4em][l]{\springerEnvelope}"
+        } else {
+            r"\makebox[1.4em][l]{}"
+        };
+        let mut block = format!(
+            "\\noindent\\hangindent=1.4em\\hangafter=1{prefix}{}",
+            author.name
+        );
+        if let Some(email) = author
+            .email
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            let _ = write!(block, "\\\\\\makebox[1.4em][l]{{}}\\nolinkurl{{{email}}}");
+        }
+        blocks.push(block);
+    }
+
+    for aff in affiliations {
+        let addr = format_mdpi_address(aff);
+        blocks.push(format!(
+            "\\noindent\\hangindent=1.4em\\hangafter=1\\makebox[1.4em][l]{{\\textsuperscript{{{}}}}}{addr}",
+            aff.id
+        ));
+    }
+
+    if blocks.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "{{\\begin{{NoHyper}}\\renewcommand{{\\thefootnote}}{{}}\\footnotetext{{\\footnotesize\\raggedright\n{}\n\\par}}\\end{{NoHyper}}}}\n",
+            blocks.join("\\par\\vspace{3pt}\n")
+        )
+    }
 }
 
 fn render_wiley_authors(
@@ -942,6 +1042,13 @@ fn adjust_linenumbers(
             format_springer_class_options(&config.paper.springer_options, options.draft),
         );
         values.insert("linenumbers".to_string(), String::new());
+    } else if journal == "springer-final" {
+        let fragment = if options.draft {
+            "\\usepackage[switch]{lineno}\n\\linenumbers\n".to_string()
+        } else {
+            String::new()
+        };
+        values.insert("linenumbers".to_string(), fragment);
     }
 }
 
@@ -1024,7 +1131,7 @@ pub fn preview(
 ) -> Result<Assembled> {
     let (name, profile) = config.journal(options.journal.as_deref())?;
 
-    builder::copy_assets(root, config, build_dir)?;
+    builder::copy_assets(root, config, build_dir, options.local_bib)?;
     copy_journal_assets(build_dir, &profile)?;
 
     let mut values = metadata(root, config, &name, &profile)?;

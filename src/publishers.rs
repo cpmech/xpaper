@@ -57,8 +57,8 @@ pub struct Profile {
 }
 
 /// The journals `xpaper` carries a profile for.
-pub fn names() -> [&'static str; 4] {
-    ["elsevier", "mdpi", "springer", "wiley"]
+pub fn names() -> [&'static str; 5] {
+    ["elsevier", "mdpi", "springer", "springer-final", "wiley"]
 }
 
 /// The profile for a journal.
@@ -91,6 +91,15 @@ pub fn profile(journal: &str) -> Result<Profile> {
             after_bibliography: "",
             single_file_submission: true,
         },
+        "springer-final" => Profile {
+            template: include_str!("../assets/publishers/springer-final/paper-springer-final.tex"),
+            files: SPRINGER_FINAL,
+            appendix_environment: "appendices",
+            before_appendices: SPRINGER_FINAL_DECLARATIONS,
+            before_bibliography: "",
+            after_bibliography: "",
+            single_file_submission: true,
+        },
         "wiley" => Profile {
             template: include_str!("../assets/publishers/wiley/paper-wiley.tex"),
             files: WILEY,
@@ -120,6 +129,18 @@ const SPRINGER_DECLARATIONS: &str = "\
 \\item \\textbf{Code availability:} ${code-availability}\n\
 \\item \\textbf{Author contribution:} ${author-contributions}\n\
 \\end{itemize}";
+
+const SPRINGER_FINAL_DECLARATIONS: &str = "\
+\\par\\vspace{8pt}\n\
+{\\small\n\
+\\noindent{\\sffamily\\bfseries Funding}\\hspace{0.6em}${funding}\\par\\vspace{4pt}\n\
+\\noindent{\\sffamily\\bfseries Data availability}\\hspace{0.6em}${data-availability}\\par\\vspace{4pt}\n\
+\\noindent{\\sffamily\\bfseries Code availability}\\hspace{0.6em}${code-availability}\\par\\vspace{4pt}\n\
+\\noindent{\\sffamily\\bfseries Author contribution}\\hspace{0.6em}${author-contributions}\\par\n\
+\\section*{Declarations}\n\
+\\noindent{\\sffamily\\bfseries Competing interests}\\hspace{0.6em}${conflicts-of-interest}\\par\\vspace{4pt}\n\
+\\noindent{\\sffamily\\bfseries Ethics approval and consent to participate}\\hspace{0.6em}${ethics-approval}\\par\n\
+}";
 
 const MDPI_BEFORE_BIBLIOGRAPHY: &str = "\
 \\funding{${funding}}\n\
@@ -236,6 +257,23 @@ const SPRINGER: &[(&str, &[u8])] = &[
     ),
 ];
 
+/// Two-column final-production layout matching Springer Computational Mechanics
+/// (`springer-final.cls`) paired with Springer Nature's numbered/basic `.bst` files.
+const SPRINGER_FINAL: &[(&str, &[u8])] = &[
+    (
+        "springer-final.cls",
+        include_bytes!("../assets/publishers/springer-final/springer-final.cls"),
+    ),
+    (
+        "sn-mathphys-num.bst",
+        include_bytes!("../assets/publishers/springer/sn-mathphys-num.bst"),
+    ),
+    (
+        "sn-basic.bst",
+        include_bytes!("../assets/publishers/springer/sn-basic.bst"),
+    ),
+];
+
 /// Wiley's USG class and the files it reads.
 ///
 /// `USG.cls` is Wiley's file with three repairs applied:
@@ -334,6 +372,7 @@ mod tests {
         assert!(error.contains("elsevier"), "{error}");
         assert!(error.contains("mdpi"), "{error}");
         assert!(error.contains("springer"), "{error}");
+        assert!(error.contains("springer-final"), "{error}");
         assert!(error.contains("wiley"), "{error}");
     }
 

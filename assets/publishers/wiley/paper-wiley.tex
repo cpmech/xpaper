@@ -11,6 +11,8 @@
 \usepackage{listingsutf8}
 \input{listings-rust.tex}
 \makeatletter
+\def\xpaper@doi#1{doi: \href{https://doi.org/#1}{\begingroup\urlstyle{rm}\nolinkurl{#1}\endgroup}}
+\DeclareRobustCommand*{\doi}{\hyper@normalise\xpaper@doi}
 \newsavebox\pandoc@box
 \newcommand*\pandocbounded[1]{%
   \sbox\pandoc@box{#1}%

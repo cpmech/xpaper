@@ -433,10 +433,24 @@ impl<'o, 'f> Writer<'o, 'f> {
         };
 
         match last {
-            Inline::Image { attrs: slot, .. } if slot.is_none() => {
-                *slot = Some(attrs.clone());
-                true
-            }
+            Inline::Image { attrs: slot, .. } => match slot {
+                None => {
+                    *slot = Some(attrs.clone());
+                    true
+                }
+                Some(existing)
+                    if existing.id.is_none()
+                        && (attrs.id.is_some() || attrs.get("caption").is_some()) =>
+                {
+                    if attrs.id.is_some() {
+                        existing.id = attrs.id.clone();
+                    }
+                    existing.classes.extend(attrs.classes.iter().cloned());
+                    existing.key_values.extend(attrs.key_values.iter().cloned());
+                    true
+                }
+                _ => false,
+            },
             Inline::Math {
                 display: true,
                 label,
@@ -618,6 +632,26 @@ impl<'o, 'f> Writer<'o, 'f> {
             return;
         }
 
+        if meaningful.len() >= 2
+            && meaningful
+                .iter()
+                .all(|item| matches!(item, Inline::Image { .. }))
+            && let Some(Inline::Image {
+                attrs: Some(group_attrs),
+                ..
+            }) = meaningful.last()
+            && (group_attrs.id.is_some()
+                || group_attrs.get("caption").is_some()
+                || group_attrs.get("cols").is_some()
+                || group_attrs
+                    .classes
+                    .iter()
+                    .any(|c| c == "wide" || c == "grid"))
+        {
+            self.emit_multi_figure(&meaningful, group_attrs);
+            return;
+        }
+
         // A paragraph that looks like raw LaTeX is passed through untouched.
         if self.opts.raw_tex
             && let Some(text) = raw_source(items)
@@ -650,11 +684,23 @@ impl<'o, 'f> Writer<'o, 'f> {
         attrs: Option<&Attributes>,
     ) {
         let label = attrs.and_then(|a| a.id.clone());
+        let wide = attrs.is_some_and(|a| a.classes.iter().any(|c| c == "wide"));
+        let pos = attrs
+            .and_then(|a| a.get("pos"))
+            .map(str::trim)
+            .filter(|p| !p.is_empty());
+        let env = if wide { "figure*" } else { "figure" };
+        let placement = match (pos, wide) {
+            (Some(p), _) => format!("[{p}]"),
+            (None, true) => "[!t]".to_string(),
+            (None, false) => String::new(),
+        };
         let sized = attrs
             .is_some_and(|attrs| attrs.get("width").is_some() || attrs.get("height").is_some());
         let options = graphic_options(attrs, plain_caption);
 
-        self.out.push_str("\\begin{figure}\n\\centering\n");
+        self.out
+            .push_str(&format!("\\begin{{{env}}}{placement}\n\\centering\n"));
 
         // An image with no size of its own is bounded by the text block
         // rather than stretched across it, via the bounding helper macro in the
@@ -667,7 +713,11 @@ impl<'o, 'f> Writer<'o, 'f> {
         }
         self.out.push('\n');
 
-        if !plain_caption.trim().is_empty() {
+        let caption_override = attrs.and_then(|a| a.get("caption"));
+        if let Some(override_text) = caption_override {
+            self.out
+                .push_str(&format!("\\caption{{{}}}\n", escape(override_text)));
+        } else if !plain_caption.trim().is_empty() {
             self.out.push_str(&format!("\\caption{{{caption}}}\n"));
         } else if label.is_some() {
             self.out.push_str("\\caption{}\n");
@@ -677,7 +727,106 @@ impl<'o, 'f> Writer<'o, 'f> {
             self.out.push_str(&format!("\\label{{{label}}}\n"));
         }
 
-        self.out.push_str("\\end{figure}\n\n");
+        self.out.push_str(&format!("\\end{{{env}}}\n\n"));
+    }
+
+    fn emit_multi_figure(&mut self, panels: &[&Inline], group_attrs: &Attributes) {
+        let label = group_attrs.id.clone();
+        let wide = group_attrs.classes.iter().any(|c| c == "wide");
+        let pos = group_attrs
+            .get("pos")
+            .map(str::trim)
+            .filter(|p| !p.is_empty());
+        let env = if wide { "figure*" } else { "figure" };
+        let placement = match (pos, wide) {
+            (Some(p), _) => format!("[{p}]"),
+            (None, _) => "[!t]".to_string(),
+        };
+        let cols = group_attrs
+            .get("cols")
+            .and_then(|s| s.trim().parse::<usize>().ok())
+            .unwrap_or_else(|| panels.len().min(2))
+            .max(1);
+        let col_frac = match cols {
+            1 => "1.0".to_string(),
+            2 => "0.486".to_string(),
+            3 => "0.32".to_string(),
+            n => format!("{:.3}", (1.0 - 0.025 * (n - 1) as f64) / n as f64),
+        };
+
+        self.out
+            .push_str(&format!("\\begin{{{env}}}{placement}\n\\centering\n"));
+
+        for (row_idx, row) in panels.chunks(cols).enumerate() {
+            if row_idx > 0 {
+                self.out.push_str("\\par\\vspace{6pt}\n");
+            }
+            for (col_idx, panel) in row.iter().enumerate() {
+                if col_idx > 0 {
+                    self.out.push_str("\\hfill\n");
+                }
+                let Inline::Image {
+                    dest,
+                    caption: sub_caption,
+                    plain_caption: sub_plain,
+                    attrs: panel_attrs,
+                } = panel
+                else {
+                    continue;
+                };
+
+                let is_last = row_idx * cols + col_idx + 1 == panels.len();
+                let panel_width_attrs = if is_last {
+                    // Only treat `width` / `height` on the last image as panel-level
+                    // when explicitly provided; group-level attributes live there too.
+                    panel_attrs.as_ref().filter(|a| {
+                        a.get("width").is_some()
+                            || a.get("height").is_some()
+                            || a.get("angle").is_some()
+                    })
+                } else {
+                    panel_attrs.as_ref()
+                };
+
+                let mut default_full = Attributes::default();
+                default_full
+                    .key_values
+                    .push(("width".to_string(), Some("100%".to_string())));
+                let effective_attrs = panel_width_attrs.unwrap_or(&default_full);
+                let options = graphic_options(Some(effective_attrs), sub_plain);
+
+                self.out.push_str(&format!(
+                    "\\begin{{minipage}}[b]{{{col_frac}\\linewidth}}\n"
+                ));
+                self.out.push_str("\\centering\n");
+                self.out.push_str(&format!(
+                    "\\includegraphics{options}{{{}}}\n",
+                    escape_path(dest)
+                ));
+                if !sub_plain.trim().is_empty() {
+                    self.out.push_str(&format!(
+                        "\\par\\vspace{{2pt}}{{\\footnotesize\\sffamily\\bfseries {sub_caption}}}\n"
+                    ));
+                }
+                self.out.push_str("\\end{minipage}");
+            }
+            self.out.push('\n');
+        }
+
+        if let Some(group_caption) = group_attrs.get("caption")
+            && !group_caption.trim().is_empty()
+        {
+            self.out
+                .push_str(&format!("\\caption{{{}}}\n", escape(group_caption)));
+        } else if label.is_some() {
+            self.out.push_str("\\caption{}\n");
+        }
+
+        if let Some(label) = &label {
+            self.out.push_str(&format!("\\label{{{label}}}\n"));
+        }
+
+        self.out.push_str(&format!("\\end{{{env}}}\n\n"));
     }
 
     fn emit_heading(

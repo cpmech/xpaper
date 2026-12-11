@@ -1,9 +1,10 @@
-//! Bibliography management: staging and extracting per-paper `references.bib`.
+//! Bibliography management: staging and extracting `references.bib`.
 //!
-//! Each paper can keep a local `references.bib` beside `xpaper.toml` (making the
-//! paper repository self-contained) and optionally draw missing entries from a
-//! shared user-level library at `$XDG_DATA_HOME/xpaper/references.bib`
-//! (default `~/.local/share/xpaper/references.bib`).
+//! By default, `xpaper` draws bibliography entries from the shared user-level
+//! library at `$XDG_DATA_HOME/xpaper/references.bib` (default
+//! `~/.local/share/xpaper/references.bib`) and ignores any local
+//! `<root>/references.bib`. Passing `--local-bib` explicitly selects
+//! `<root>/references.bib` instead.
 //!
 //! `xpaper bib-extract` scans all Markdown sections (after preprocessing
 //! `include=` blocks) for citation keys and writes a self-contained
@@ -12,7 +13,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 
 use crate::config::Config;
 use crate::markdown::syntax::{self, BracketItem};
@@ -40,14 +41,12 @@ pub fn shared_bib_path() -> Option<PathBuf> {
 
 /// Stage `references.bib` inside `build_dir`.
 ///
-/// When both `<root>/references.bib` and [`shared_bib_path`] exist, writes
-/// `<root>/references.bib` verbatim first and appends non-duplicate entries
-/// (and any new `@preamble`/`@string` definitions) from the shared library so
-/// paper-local overrides always take precedence. If only one exists, it is
-/// copied; if neither exists, an empty `references.bib` is written so BibTeX
-/// invocations do not fail on a missing file.
-pub fn stage_references(root: &Path, build_dir: &Path) -> Result<()> {
-    stage_references_with(root, build_dir, None)
+/// By default (`local_bib == false`), `<root>/references.bib` is ignored and
+/// [`shared_bib_path`] is copied into `build_dir` (or an empty `references.bib`
+/// is written when no shared library exists). When `local_bib == true`
+/// (`--local-bib`), `<root>/references.bib` is required and copied verbatim.
+pub fn stage_references(root: &Path, build_dir: &Path, local_bib: bool) -> Result<()> {
+    stage_references_with(root, build_dir, local_bib, None)
 }
 
 /// Like [`stage_references`], with an optional `shared_override` path for
@@ -55,62 +54,36 @@ pub fn stage_references(root: &Path, build_dir: &Path) -> Result<()> {
 pub fn stage_references_with(
     root: &Path,
     build_dir: &Path,
+    local_bib: bool,
     shared_override: Option<&Path>,
 ) -> Result<()> {
     let dest = build_dir.join(layout::REFERENCES_BIB);
     let project_bib = root.join(layout::REFERENCES_BIB);
+
+    if local_bib {
+        if !project_bib.is_file() {
+            bail!(
+                "--local-bib was passed, but {} does not exist",
+                project_bib.display()
+            );
+        }
+        std::fs::copy(&project_bib, &dest).with_context(|| {
+            format!(
+                "cannot copy {} to {}",
+                project_bib.display(),
+                dest.display()
+            )
+        })?;
+        return Ok(());
+    }
+
     let shared = shared_override
         .map(Path::to_path_buf)
         .or_else(shared_bib_path)
         .filter(|path| path.is_file() && *path != project_bib);
 
-    match (project_bib.is_file(), shared) {
-        (true, Some(shared_path)) => {
-            let project_text = std::fs::read_to_string(&project_bib)
-                .with_context(|| format!("cannot read {}", project_bib.display()))?;
-            let shared_text = std::fs::read_to_string(&shared_path)
-                .with_context(|| format!("cannot read {}", shared_path.display()))?;
-
-            let mut db = BibDatabase::default();
-            db.ingest(&project_text);
-            let local_entries = db.entries.len();
-            let local_strings = db.strings.len();
-            let local_preambles = db.preambles.len();
-            db.ingest(&shared_text);
-
-            let mut out = project_text;
-            let extras = db.preambles[local_preambles..]
-                .iter()
-                .map(|s| s.as_str())
-                .chain(db.strings[local_strings..].iter().map(|s| s.raw.as_str()))
-                .chain(db.entries[local_entries..].iter().map(|e| e.raw.as_str()))
-                .collect::<Vec<_>>();
-            if !extras.is_empty() {
-                if !out.is_empty() && !out.ends_with('\n') {
-                    out.push('\n');
-                }
-                if !out.is_empty() && !out.ends_with("\n\n") {
-                    out.push('\n');
-                }
-                out.push_str(&extras.join("\n\n"));
-                out.push('\n');
-            }
-
-            std::fs::write(&dest, out)
-                .with_context(|| format!("cannot write {}", dest.display()))?;
-            Ok(())
-        }
-        (true, None) => {
-            std::fs::copy(&project_bib, &dest).with_context(|| {
-                format!(
-                    "cannot copy {} to {}",
-                    project_bib.display(),
-                    dest.display()
-                )
-            })?;
-            Ok(())
-        }
-        (false, Some(shared_path)) => {
+    match shared {
+        Some(shared_path) => {
             std::fs::copy(&shared_path, &dest).with_context(|| {
                 format!(
                     "cannot copy {} to {}",
@@ -120,7 +93,7 @@ pub fn stage_references_with(
             })?;
             Ok(())
         }
-        (false, None) => {
+        None => {
             std::fs::write(&dest, "")
                 .with_context(|| format!("cannot write empty {}", dest.display()))?;
             Ok(())
@@ -144,12 +117,15 @@ pub struct ExtractReport {
 
 /// Extract cited BibTeX entries into `<root>/references.bib` (or `output`).
 ///
-/// Sources are read with `<root>/references.bib` taking precedence over
-/// `shared_override` (or [`shared_bib_path`]), so custom edits in the paper's
-/// own `.bib` are never overwritten by the shared library.
+/// By default (`local_bib == false`), entries are extracted strictly from
+/// `shared_override` (or [`shared_bib_path`]), ignoring any existing
+/// `<root>/references.bib`. When `local_bib == true` (`--local-bib`),
+/// `<root>/references.bib` is required and read first so local overrides take
+/// precedence over the shared library.
 pub fn extract(
     root: &Path,
     config: &Config,
+    local_bib: bool,
     shared_override: Option<&Path>,
     output: Option<&Path>,
 ) -> Result<ExtractReport> {
@@ -173,7 +149,13 @@ pub fn extract(
 
     let mut db = BibDatabase::default();
     let project_bib = root.join(layout::REFERENCES_BIB);
-    if project_bib.is_file() {
+    if local_bib {
+        if !project_bib.is_file() {
+            bail!(
+                "--local-bib was passed, but {} does not exist",
+                project_bib.display()
+            );
+        }
         let text = std::fs::read_to_string(&project_bib)
             .with_context(|| format!("cannot read {}", project_bib.display()))?;
         db.ingest(&text);
@@ -243,7 +225,10 @@ pub fn collect_cited_keys(markdown: &str, out: &mut BTreeSet<String>) {
                     .unwrap_or(trimmed)
                     .strip_prefix('=')
                     .map(str::trim);
-                if matches!(format, Some("latex" | "tex")) {
+                let is_raw_tex = matches!(format, Some("latex" | "tex"))
+                    || trimmed.contains("lang=tex-table")
+                    || trimmed.contains("lang=tex-figure");
+                if is_raw_tex {
                     collect_latex_citations(&content, out);
                 }
             }
@@ -818,7 +803,24 @@ Native \\citep[see][p. 9]{alpha:1, beta:2} works.\n\
         .unwrap();
 
         let config = Config::load(&root.join("xpaper.toml")).unwrap();
-        let report = extract(root, &config, Some(&shared), None).unwrap();
+
+        // Default (`local_bib = false`): ignores existing `<root>/references.bib` and reads from `shared`.
+        let out_default = root.join("extracted-default.bib");
+        let report_default =
+            extract(root, &config, false, Some(&shared), Some(&out_default)).unwrap();
+        assert_eq!(
+            report_default.cited_keys,
+            ["custom:1", "fromlib:2", "missing:9"]
+        );
+        let written_default = std::fs::read_to_string(&report_default.output).unwrap();
+        assert!(
+            written_default.contains("Shared Should Lose"),
+            "{written_default}"
+        );
+        assert!(!written_default.contains("Local Edit"), "{written_default}");
+
+        // With `--local-bib` (`local_bib = true`): local overrides take precedence over `shared`.
+        let report = extract(root, &config, true, Some(&shared), None).unwrap();
 
         assert_eq!(report.cited_keys, ["custom:1", "fromlib:2", "missing:9"]);
         assert_eq!(report.written_keys, ["custom:1", "fromlib:2", "proc:2025"]);
@@ -834,7 +836,7 @@ Native \\citep[see][p. 9]{alpha:1, beta:2} works.\n\
     }
 
     #[test]
-    fn stage_references_merges_local_first_without_duplicate_keys() {
+    fn stage_references_ignores_local_by_default_and_uses_local_only_when_requested() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("paper");
         let build_dir = dir.path().join("build");
@@ -843,27 +845,25 @@ Native \\citep[see][p. 9]{alpha:1, beta:2} works.\n\
         std::fs::create_dir_all(&build_dir).unwrap();
 
         let local_bib = "% local header\n@article{Alpha:2024,\n  title = {Local Override},\n}\n";
+        let shared_bib = "@string{JCP = \"Journal of Computational Physics\"}\n\
+             @article{alpha:2024,\n  title = {Shared Entry},\n}\n\
+             @article{beta:2025,\n  title = {From Shared},\n  journal = JCP,\n}\n";
         std::fs::write(root.join("references.bib"), local_bib).unwrap();
-        std::fs::write(
-            &shared,
-            "@string{JCP = \"Journal of Computational Physics\"}\n\
-             @article{alpha:2024,\n  title = {Shared Duplicate},\n}\n\
-             @article{beta:2025,\n  title = {From Shared},\n  journal = JCP,\n}\n",
-        )
-        .unwrap();
+        std::fs::write(&shared, shared_bib).unwrap();
 
-        stage_references_with(&root, &build_dir, Some(&shared)).unwrap();
+        // Default (`local_bib = false`): stages `shared` and ignores `<root>/references.bib`.
+        stage_references_with(&root, &build_dir, false, Some(&shared)).unwrap();
+        let staged_default = std::fs::read_to_string(build_dir.join("references.bib")).unwrap();
+        assert_eq!(staged_default, shared_bib);
 
-        let staged = std::fs::read_to_string(build_dir.join("references.bib")).unwrap();
-        assert!(staged.starts_with(local_bib), "{staged}");
-        assert!(!staged.contains("Shared Duplicate"), "{staged}");
-        assert!(staged.contains("@string{JCP"), "{staged}");
-        assert!(staged.contains("From Shared"), "{staged}");
-        let jcp_pos = staged.find("@string{JCP").unwrap();
-        let beta_pos = staged.find("beta:2025").unwrap();
-        assert!(
-            jcp_pos < beta_pos,
-            "strings must precede shared entries:\n{staged}"
-        );
+        // `--local-bib` (`local_bib = true`): stages `<root>/references.bib` exclusively.
+        stage_references_with(&root, &build_dir, true, Some(&shared)).unwrap();
+        let staged_local = std::fs::read_to_string(build_dir.join("references.bib")).unwrap();
+        assert_eq!(staged_local, local_bib);
+
+        // Missing `<root>/references.bib` with `local_bib = true` returns an error.
+        std::fs::remove_file(root.join("references.bib")).unwrap();
+        let err = stage_references_with(&root, &build_dir, true, Some(&shared)).unwrap_err();
+        assert!(format!("{err}").contains("--local-bib"), "{err}");
     }
 }

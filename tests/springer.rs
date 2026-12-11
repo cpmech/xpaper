@@ -280,7 +280,8 @@ fn springer_compiles_clean_and_draft_when_tex_live_is_available() {
 
         let config = Config::load(&root.join("xpaper.toml")).unwrap();
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_xpaper"));
-        cmd.current_dir(root).args(["build", "--clean"]);
+        cmd.current_dir(root)
+            .args(["build", "--clean", "--local-bib"]);
         if draft {
             cmd.arg("--draft");
         }

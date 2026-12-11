@@ -50,6 +50,9 @@ pub fn wrap(lang: &str, caption: &str, label: &str, content: &str) -> Option<Str
         "tex-table" => format!(
             "\n\\begin{{table}}[!t]\n\\caption{{{caption}}}\n{content}\n\\label{{{label}}}\n\\end{{table}}\n"
         ),
+        "tex-table-wide" => format!(
+            "\n\\begin{{table*}}[!t]\n\\caption{{{caption}}}\n{content}\n\\label{{{label}}}\n\\end{{table*}}\n"
+        ),
         _ => return None,
     };
 
@@ -81,6 +84,21 @@ mod tests {
         assert_eq!(
             out,
             "\n\\begin{table}[!t]\n\\caption{T}\n\\begin{tabular}{l}a\\end{tabular}\n\\label{tbl:x}\n\\end{table}\n"
+        );
+    }
+
+    #[test]
+    fn tex_table_wide_emits_starred_two_column_table_float() {
+        let out = wrap(
+            "tex-table-wide",
+            "Wide T",
+            "tbl:wide",
+            "\\begin{tabular}{ll}a & b\\end{tabular}",
+        )
+        .unwrap();
+        assert_eq!(
+            out,
+            "\n\\begin{table*}[!t]\n\\caption{Wide T}\n\\begin{tabular}{ll}a & b\\end{tabular}\n\\label{tbl:wide}\n\\end{table*}\n"
         );
     }
 

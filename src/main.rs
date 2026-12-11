@@ -113,8 +113,12 @@ enum Command {
         dir: PathBuf,
     },
 
-    /// Extract cited BibTeX entries from project/shared libraries into `references.bib`.
+    /// Extract cited BibTeX entries from shared (or `--local-bib`) libraries into `references.bib`.
     BibExtract {
+        /// Also read `<root>/references.bib` first so local overrides take precedence.
+        #[arg(long)]
+        local_bib: bool,
+
         /// Override the shared `.bib` file (`$XDG_DATA_HOME/xpaper/references.bib`).
         #[arg(long, value_name = "FILE")]
         shared: Option<PathBuf>,
@@ -154,6 +158,10 @@ struct CommonArgs {
     /// Tighten the spacing of lists.
     #[arg(long)]
     tightlist: bool,
+
+    /// Use `<root>/references.bib` instead of the shared user bibliography.
+    #[arg(long)]
+    local_bib: bool,
 }
 
 impl CommonArgs {
@@ -172,6 +180,7 @@ impl CommonArgs {
             journal: self.journal.clone(),
             draft: self.draft,
             tightlist: self.tightlist,
+            local_bib: self.local_bib,
             ..Default::default()
         })
     }
@@ -281,8 +290,18 @@ fn run(cli: &Cli) -> Result<()> {
             }
             Ok(())
         }
-        Command::BibExtract { shared, output } => {
-            let report = bib::extract(&root, &config, shared.as_deref(), output.as_deref())?;
+        Command::BibExtract {
+            local_bib,
+            shared,
+            output,
+        } => {
+            let report = bib::extract(
+                &root,
+                &config,
+                *local_bib,
+                shared.as_deref(),
+                output.as_deref(),
+            )?;
             println!(
                 "note: wrote {} ({} entry/entries for {} cited key(s))",
                 report.output.display(),
